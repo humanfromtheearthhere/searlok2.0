@@ -210,7 +210,13 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
       signal: controller.signal,
     })
       .then(async (res) => {
-        const payload = await res.json();
+        const text = await res.text();
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch {
+          throw new Error("Server gateway timeout or busy response. Please try again.");
+        }
         if (!res.ok) {
           throw new Error(payload.error || "Unable to complete live search.");
         }
@@ -261,7 +267,13 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
       body: JSON.stringify({ query: activeQuery.trim(), tab: searchTab, lang }),
     })
       .then(async (res) => {
-        const payload = await res.json();
+        const text = await res.text();
+        let payload;
+        try {
+          payload = JSON.parse(text);
+        } catch {
+          throw new Error("Server gateway timeout or busy response. Please try again.");
+        }
         if (!res.ok) throw new Error(payload.error || "Unable to complete live search.");
         resultsCacheRef.current.set(cacheKey, payload);
         setSearchState({ loading: false, data: payload, error: null });

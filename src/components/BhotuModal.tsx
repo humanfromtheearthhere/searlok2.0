@@ -75,7 +75,13 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: trimmed, lang }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("PUNTE AI service gateway timeout. Please try again.");
+      }
       if (!res.ok) {
         setMessages((prev) => [
           ...prev,
@@ -95,12 +101,13 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
           },
         ]);
       }
-    } catch {
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Network error reaching PUNTE (पुन्टे). Please try again.";
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          text: "Network error reaching PUNTE (पुन्टे). Please try again.",
+          text: errMsg,
           error: true,
         },
       ]);
