@@ -1,0 +1,631 @@
+export type SpaceMode = "search" | "discover";
+export type LangCode = "en" | "ne";
+export type SkyPeriod = "morning" | "day" | "evening" | "night";
+
+export interface CityWeather {
+  city: string;
+  cityNe: string;
+  temp: number;
+  feelsLike: number;
+  humidity: number;
+  condition: string;
+  conditionNote: string;
+  sunrise: string;
+  sunset: string;
+  wxType: "fog" | "clear" | "cloud" | "rain";
+}
+
+export const CITIES_WEATHER: CityWeather[] = [
+  {
+    city: "Kathmandu",
+    cityNe: "काठमाडौँ",
+    temp: 14,
+    feelsLike: 13,
+    humidity: 67,
+    condition: "Fog",
+    conditionNote: "Foggy out, go slow",
+    sunrise: "6:43",
+    sunset: "5:09",
+    wxType: "fog",
+  },
+  {
+    city: "Pokhara",
+    cityNe: "पोखरा",
+    temp: 17,
+    feelsLike: 17,
+    humidity: 61,
+    condition: "Clear",
+    conditionNote: "Crisp mountain air",
+    sunrise: "6:49",
+    sunset: "5:15",
+    wxType: "clear",
+  },
+  {
+    city: "Biratnagar",
+    cityNe: "विराटनगर",
+    temp: 20,
+    feelsLike: 20,
+    humidity: 58,
+    condition: "Mist",
+    conditionNote: "Calm evening breeze",
+    sunrise: "6:34",
+    sunset: "5:02",
+    wxType: "fog",
+  },
+  {
+    city: "Bharatpur",
+    cityNe: "भरतपुर",
+    temp: 18,
+    feelsLike: 18,
+    humidity: 63,
+    condition: "Partly Cloudy",
+    conditionNote: "Mild valley dusk",
+    sunrise: "6:46",
+    sunset: "5:12",
+    wxType: "cloud",
+  },
+  {
+    city: "Butwal",
+    cityNe: "बुटवल",
+    temp: 19,
+    feelsLike: 19,
+    humidity: 55,
+    condition: "Clear",
+    conditionNote: "Clear foothills sky",
+    sunrise: "6:51",
+    sunset: "5:17",
+    wxType: "clear",
+  },
+  {
+    city: "Dharan",
+    cityNe: "धरान",
+    temp: 18,
+    feelsLike: 18,
+    humidity: 60,
+    condition: "Clear",
+    conditionNote: "Pleasant hillside air",
+    sunrise: "6:34",
+    sunset: "5:01",
+    wxType: "clear",
+  },
+  {
+    city: "Nepalgunj",
+    cityNe: "नेपालगञ्ज",
+    temp: 20,
+    feelsLike: 20,
+    humidity: 52,
+    condition: "Hazy",
+    conditionNote: "Dry Terai evening",
+    sunrise: "6:58",
+    sunset: "5:25",
+    wxType: "fog",
+  },
+  {
+    city: "Janakpur",
+    cityNe: "जनकपुर",
+    temp: 19,
+    feelsLike: 19,
+    humidity: 62,
+    condition: "Clear",
+    conditionNote: "Calm plains sky",
+    sunrise: "6:38",
+    sunset: "5:06",
+    wxType: "clear",
+  },
+  {
+    city: "Birgunj",
+    cityNe: "वीरगञ्ज",
+    temp: 19,
+    feelsLike: 19,
+    humidity: 64,
+    condition: "Mist",
+    conditionNote: "Light evening haze",
+    sunrise: "6:43",
+    sunset: "5:11",
+    wxType: "fog",
+  },
+  {
+    city: "Hetauda",
+    cityNe: "हेटौँडा",
+    temp: 16,
+    feelsLike: 15,
+    humidity: 68,
+    condition: "Partly Cloudy",
+    conditionNote: "Cool valley breeze",
+    sunrise: "6:44",
+    sunset: "5:10",
+    wxType: "cloud",
+  },
+];
+
+export interface QuickRateTile {
+  id: string;
+  label: string;
+  labelNe: string;
+  value: string;
+  sub: string;
+  subNe: string;
+  isUp?: boolean;
+  targetTool: "nepse" | "rates";
+}
+
+export const QUICK_RATES: QuickRateTile[] = [
+  {
+    id: "nepse",
+    label: "NEPSE",
+    labelNe: "नेप्से",
+    value: "2,601.35",
+    sub: "▲ +0.42 (+0.01%)",
+    subNe: "▲ +०.४२ (+०.०१%)",
+    isUp: true,
+    targetTool: "nepse",
+  },
+  {
+    id: "petrol",
+    label: "Petrol",
+    labelNe: "पेट्रोल",
+    value: "Rs 200.00",
+    sub: "per litre",
+    subNe: "प्रति लिटर",
+    targetTool: "rates",
+  },
+  {
+    id: "diesel",
+    label: "Diesel",
+    labelNe: "डिजेल",
+    value: "Rs 200.00",
+    sub: "per litre",
+    subNe: "प्रति लिटर",
+    targetTool: "rates",
+  },
+  {
+    id: "lpg",
+    label: "LPG",
+    labelNe: "एलपीजी ग्यास",
+    value: "Rs 2,060.00",
+    sub: "per cylinder",
+    subNe: "प्रति सिलिन्डर",
+    targetTool: "rates",
+  },
+  {
+    id: "gold",
+    label: "Gold Hallmark",
+    labelNe: "छापावाल सुन",
+    value: "Rs 255,700",
+    sub: "per tola",
+    subNe: "प्रति तोला",
+    targetTool: "rates",
+  },
+];
+
+export const NEPSE_DATA = {
+  index: "2,601.35",
+  change: "+0.42 (+0.01%)",
+  status: "Market closed",
+  asOf: "Dec 10, 3:00 PM",
+  stats: [
+    { label: "Turnover", value: "Rs 3.65 Arab", icon: "cash" },
+    { label: "Shares traded", value: "96.07 Lakh", icon: "chart" },
+    { label: "Transactions", value: "37,177", icon: "swap" },
+    { label: "Avg price / share", value: "Rs 380.32", icon: "tag" },
+  ],
+  breadth: {
+    advanced: 144,
+    unchanged: 10,
+    declined: 125,
+    advancedPct: 51.61,
+    unchangedPct: 3.58,
+    declinedPct: 44.8,
+  },
+  gainers: [
+    { rank: 1, symbol: "SNORL", name: "Snow Rivers Limited", ltp: "727.00", pct: "+5.98%" },
+    { rank: 2, symbol: "HIMSTAR", name: "Him Star Urja Company Limited", ltp: "605.00", pct: "+5.05%" },
+    { rank: 3, symbol: "ULBSL", name: "Upakar Laghubitta Bittiya Sanstha Limited", ltp: "2,646.00", pct: "+5.00%" },
+  ],
+  losers: [
+    { rank: 1, symbol: "SAPIL", name: "Sarvottam Paints Industries Limited", ltp: "920.00", pct: "−5.87%" },
+    { rank: 2, symbol: "MLBSL", name: "Mahila Lagubitta Bittiya Sanstha Limited", ltp: "980.00", pct: "−3.92%" },
+    { rank: 3, symbol: "NWCL", name: "Nepal Warehousing Company Limited", ltp: "376.30", pct: "−2.99%" },
+  ],
+};
+
+export const MANGSIR_CALENDAR = [
+  { day: 1, holiday: false },
+  { day: 2, holiday: false },
+  { day: 3, holiday: false },
+  { day: 4, holiday: false },
+  { day: 5, holiday: true },
+  { day: 6, holiday: true },
+  { day: 7, holiday: false },
+  { day: 8, holiday: false },
+  { day: 9, holiday: false },
+  { day: 10, holiday: false },
+  { day: 11, holiday: false },
+  { day: 12, holiday: true },
+  { day: 13, holiday: true },
+  { day: 14, holiday: false },
+  { day: 15, holiday: false },
+  { day: 16, holiday: false },
+  { day: 17, holiday: true },
+  { day: 18, holiday: false },
+  { day: 19, holiday: true },
+  { day: 20, holiday: true },
+  { day: 21, holiday: false },
+  { day: 22, holiday: false },
+  { day: 23, holiday: false },
+  { day: 24, holiday: false, today: true },
+  { day: 25, holiday: false },
+  { day: 26, holiday: true },
+  { day: 27, holiday: true },
+  { day: 28, holiday: false },
+  { day: 29, holiday: false },
+];
+
+export const UPCOMING_EVENTS = [
+  {
+    when: "Today",
+    whenNe: "आज",
+    day: "24",
+    month: "Mangsir",
+    title: "World Human Rights Day",
+    titleNe: "विश्व मानव अधिकार दिवस",
+    weekday: "Thursday",
+    isHoliday: false,
+  },
+  {
+    when: "Tomorrow",
+    whenNe: "भोलि",
+    day: "25",
+    month: "Mangsir",
+    title: "International Mountain Day",
+    titleNe: "अन्तर्राष्ट्रिय पर्वत दिवस",
+    weekday: "Friday",
+    isHoliday: false,
+  },
+  {
+    when: "in 3 days",
+    whenNe: "३ दिनमा",
+    day: "27",
+    month: "Mangsir",
+    title: "Public Holiday",
+    titleNe: "सार्वजनिक बिदा",
+    weekday: "Sunday",
+    isHoliday: true,
+  },
+];
+
+export interface SurgingStory {
+  rank: number;
+  title: string;
+  category: string;
+  stat: string;
+  image: string;
+  summary: string;
+  timeAgo: string;
+}
+
+export const SURGING_NEWS: SurgingStory[] = [
+  {
+    rank: 1,
+    title: "Motorcyclist killed after bus hits bike in Gaindakot",
+    category: "News",
+    stat: "+200% views in 2 hours",
+    image: "/src/assets/images/surge_highway_nepal_1796903145464.jpg",
+    summary:
+      "Local police in Nawalparasi East reported that a passenger bus collided with a motorcycle along the East-West Highway stretch in Gaindakot early Thursday. Traffic was briefly diverted while authorities cleared the roadway and began an investigation.",
+    timeAgo: "2 hours ago",
+  },
+  {
+    rank: 2,
+    title: "Finance ministry reshuffles six officials and names new customs chief",
+    category: "News",
+    stat: "New views in 2 hours",
+    image: "/src/assets/images/surge_singha_durbar_1796903145981.jpg",
+    summary:
+      "The Ministry of Finance has reassigned six joint-secretaries across revenue, customs, and budget oversight divisions in Singha Durbar as part of its mid-fiscal-year administrative streamlining.",
+    timeAgo: "2 hours ago",
+  },
+  {
+    rank: 3,
+    title: "Over 10,000 suggestions from seven provinces submitted on school education bill",
+    category: "News",
+    stat: "New views in 2 hours",
+    image: "/src/assets/images/news_kathmandu_morning_1796903141707.jpg",
+    summary:
+      "A parliamentary sub-committee compiled more than 10,000 stakeholder recommendations from teachers, local municipalities, and parent associations across all seven provinces regarding teacher tenure and local school governance.",
+    timeAgo: "3 hours ago",
+  },
+  {
+    rank: 4,
+    title: "Woman wanted on Interpol red notice arrested in UK and returned to Nepal",
+    category: "News",
+    stat: "391 views in 4 hours",
+    image: "/src/assets/images/himalayan_cinema_dusk_1796903144532.jpg",
+    summary:
+      "Nepal Police's Interpol National Central Bureau coordinated with UK authorities to repatriate a suspect linked to a cooperative fraud investigation originating in Dharan.",
+    timeAgo: "4 hours ago",
+  },
+];
+
+export const EXPLORE_CARDS = [
+  {
+    slug: "search",
+    name: "Search",
+    nameNe: "खोज",
+    line: "The Nepali search engine, with AI answers",
+    hue: 357,
+  },
+  {
+    slug: "markets",
+    name: "Markets",
+    nameNe: "बजार",
+    line: "NEPSE index, top movers and sectors",
+    hue: 214,
+  },
+  {
+    slug: "trends",
+    name: "Trends",
+    nameNe: "ट्रेन्ड",
+    line: "What Nepal is searching right now",
+    hue: 16,
+  },
+  {
+    slug: "maps",
+    name: "Maps",
+    nameNe: "नक्सा",
+    line: "Places and businesses near you",
+    hue: 196,
+  },
+  {
+    slug: "cricket",
+    name: "Cricket",
+    nameNe: "क्रिकेट",
+    line: "Live scores, with Nepal cricket first",
+    hue: 155,
+  },
+  {
+    slug: "cinema",
+    name: "Cinema",
+    nameNe: "सिनेमा",
+    line: "Nepali movies and the stars behind them",
+    hue: 332,
+  },
+  {
+    slug: "radio",
+    name: "Radio",
+    nameNe: "रेडियो",
+    line: "Nepali FM stations, live",
+    hue: 262,
+  },
+  {
+    slug: "horoscope",
+    name: "Horoscope",
+    nameNe: "राशिफल",
+    line: "Today's rashifal for every sign",
+    hue: 40,
+  },
+];
+
+export const SERVICES_GRID = [
+  { slug: "rates", name: "Fuel Prices", desc: "Petrol Rs 200 · Diesel Rs 200", hue: 18 },
+  { slug: "rates", name: "Gold & Silver", desc: "Hallmark Rs 255,700/tola", hue: 40 },
+  { slug: "patro", name: "Date Converter", desc: "BS ⇄ AD instant converter", hue: 357 },
+  { slug: "forex", name: "Forex", desc: "NRB daily exchange rates", hue: 205 },
+  { slug: "patro", name: "Saits", desc: "Auspicious Mangsir dates", hue: 34 },
+  { slug: "earthquake", name: "Earthquake", desc: "NEMRC seismic alerts", hue: 2 },
+  { slug: "maps", name: "Maps", desc: "Nepal places & routes", hue: 195 },
+  { slug: "see", name: "SEE Result", desc: "NEB Grade 10 & 12 lookup", hue: 225 },
+  { slug: "unicode", name: "Unicode Type", desc: "Romanized to नेपाली", hue: 350 },
+  { slug: "unicode", name: "Preeti", desc: "Preeti ⇄ Unicode converter", hue: 270 },
+  { slug: "postal", name: "Postal Codes", desc: "All 77 districts ZIP codes", hue: 190 },
+  { slug: "patro", name: "Holidays", desc: "2083 BS public holidays", hue: 357 },
+];
+
+export const HOROSCOPE_SIGNS = [
+  { sign: "Mesh", en: "Aries", nep: "मेष", text: "Productive morning for pending agreements; evening travel brings good news from colleagues." },
+  { sign: "Brish", en: "Taurus", nep: "वृष", text: "Financial prudence pays off today. Steady progress on long-term creative or study goals." },
+  { sign: "Mithun", en: "Gemini", nep: "मिथुन", text: "Clear communication opens a stalled door. Avoid rushing evening household decisions." },
+  { sign: "Karkat", en: "Cancer", nep: "कर्कट", text: "Family warmth lifts your mood. A great day to organize finances and clear old tasks." },
+  { sign: "Singha", en: "Leo", nep: "सिंह", text: "Confidence shines in team discussions. Balance ambition with patience toward juniors." },
+  { sign: "Kanya", en: "Virgo", nep: "कन्या", text: "Attention to detail prevents a costly oversight. Evening walk restores mental clarity." },
+  { sign: "Tula", en: "Libra", nep: "तुला", text: "Partnerships feel harmonious. New collaboration offers promising momentum next week." },
+  { sign: "Brischik", en: "Scorpio", nep: "वृश्चिक", text: "Deep focus helps you solve a tricky technical or workplace issue effortlessly." },
+  { sign: "Dhanu", en: "Sagittarius", nep: "धनु", text: "Curiosity leads to an inspiring conversation. Good day for planning upcoming travel." },
+  { sign: "Makar", en: "Capricorn", nep: "मकर", text: "Disciplined work earns recognition from seniors. Keep evening commitments light." },
+  { sign: "Kumbha", en: "Aquarius", nep: "कुम्भ", text: "Fresh ideas flow naturally. Share your proposal before afternoon wrap-up." },
+  { sign: "Meen", en: "Pisces", nep: "मीन", text: "Intuition guides you well in personal matters. Take time for rest and reflection." },
+];
+
+export const RADIO_STATIONS = [
+  { id: "radio-nepal", name: "Radio Nepal", freq: "100.0 MHz", city: "Kathmandu", program: "National Evening Bulletin" },
+  { id: "kantipur", name: "Kantipur FM", freq: "96.1 MHz", city: "Kathmandu", program: "Drive Time Nepal" },
+  { id: "hits", name: "Hits FM", freq: "91.2 MHz", city: "Kathmandu", program: "Evening Acoustics" },
+  { id: "ujyaalo", name: "Ujyaalo 90 Network", freq: "90.0 MHz", city: "Lalitpur", program: "Kayakairan Live" },
+];
+
+export interface TrendingSearchItem {
+  query: string;
+  badge: string;
+  category: string;
+  volume: string;
+}
+
+export const VERY_TRENDING_NEPAL: TrendingSearchItem[] = [
+  { query: "Nepal Premier League live score", badge: "🔥 Live", category: "Cricket", volume: "240K+" },
+  { query: "Gold price in Nepal today", badge: "📈 +480%", category: "Market", volume: "185K+" },
+  { query: "NEPSE live index & top gainers", badge: "⚡ Surge", category: "Market", volume: "140K+" },
+  { query: "24 Mangsir 2083 Patro & Holidays", badge: "📅 Today", category: "Daily", volume: "110K+" },
+  { query: "Kathmandu cold wave & fog alert", badge: "🌫️ Alert", category: "Weather", volume: "95K+" },
+  { query: "IPO results & upcoming Nepal IPOs", badge: "🔥 Hot", category: "Finance", volume: "88K+" },
+  { query: "School education bill Nepal updates", badge: "📰 Breaking", category: "News", volume: "76K+" },
+  { query: "NRB Forex exchange rate today", badge: "💱 Live", category: "Rates", volume: "64K+" },
+];
+
+export const VERY_TRENDING_GLOBAL: TrendingSearchItem[] = [
+  { query: "Gemini AI latest features & benchmarks", badge: "🚀 Viral", category: "AI & Tech", volume: "3.4M+" },
+  { query: "UEFA Champions League fixtures & scores", badge: "⚽ Matchday", category: "Sports", volume: "2.8M+" },
+  { query: "Bitcoin price live & crypto rally", badge: "📈 +520%", category: "Crypto", volume: "1.9M+" },
+  { query: "iPhone & flagship smartphones 2026", badge: "🔥 Trending", category: "Tech", volume: "1.5M+" },
+  { query: "New Hollywood & Bollywood releases Dec 2026", badge: "🎬 Hot", category: "Cinema", volume: "1.2M+" },
+  { query: "World Human Rights Day December 10", badge: "🌍 Today", category: "World", volume: "980K+" },
+  { query: "Nvidia & global tech stock market", badge: "⚡ Live", category: "Markets", volume: "870K+" },
+  { query: "Top AI coding tools & agents 2026", badge: "💻 Breakout", category: "Tech", volume: "740K+" },
+];
+
+export const TRENDING_SEARCHES = [
+  ...VERY_TRENDING_NEPAL.slice(0, 4).map((t) => t.query),
+  ...VERY_TRENDING_GLOBAL.slice(0, 4).map((t) => t.query),
+];
+
+export const TRENDING_HASHTAGS = [
+  { tag: "#NepalPremierLeague", posts: "4.8k posts" },
+  { tag: "#NEPSE", posts: "2.4k posts" },
+  { tag: "#GoldRateNepal", posts: "1.9k posts" },
+  { tag: "#AI2026", posts: "3.1k posts" },
+  { tag: "#KathmanduWeather", posts: "1.5k posts" },
+];
+
+export interface SearchIndexItem {
+  id: string;
+  title: string;
+  url: string;
+  snippet: string;
+  category: "Service" | "Market" | "News" | "Calendar" | "Web";
+  keywords: string[];
+  actionTool?: string;
+}
+
+export const SEARCH_INDEX: SearchIndexItem[] = [
+  {
+    id: "si-nepse",
+    title: "NEPSE Live Index — 2,601.35 (▲ +0.42 / +0.01%)",
+    url: "searlok.com/nepse",
+    snippet: "Nepal Stock Exchange closed at 2,601.35 on Dec 10, 2026. Turnover Rs 3.65 Arab, 96.07 Lakh shares traded. Top gainers: SNORL, HIMSTAR, ULBSL.",
+    category: "Market",
+    keywords: ["nepse", "share", "stock", "market", "snorl", "himstar", "turnover", "index"],
+    actionTool: "nepse",
+  },
+  {
+    id: "si-patro",
+    title: "SearLok Patro — 24 Mangsir, 2083 BS (Thursday)",
+    url: "searlok.com/miti",
+    snippet: "Today is 24 Mangsir 2083 BS (Dec 10, 2026), मार्गशीर्ष शुक्लपक्ष प्रतिपदा, Nepal Sambat 1147. World Human Rights Day today; Public Holiday on 27 Mangsir.",
+    category: "Calendar",
+    keywords: ["patro", "miti", "calendar", "mangsir", "2083", "date", "holiday", "tithi", "today"],
+    actionTool: "patro",
+  },
+  {
+    id: "si-rates",
+    title: "Today's Fuel, LPG & Gold Rates in Nepal",
+    url: "searlok.com/gold",
+    snippet: "Gold Hallmark: Rs 255,700 per tola · Silver: Rs 3,180 per tola · Petrol: Rs 200.00/L · Diesel: Rs 200.00/L · LPG: Rs 2,060.00/cylinder.",
+    category: "Market",
+    keywords: ["gold", "silver", "petrol", "diesel", "fuel", "lpg", "rate", "price", "sun"],
+    actionTool: "rates",
+  },
+  {
+    id: "si-weather",
+    title: "Nepal Weather Forecast — Kathmandu 14°C (Fog)",
+    url: "searlok.com/weather",
+    snippet: "Kathmandu 14°C Foggy (Feels 13°C, 67% humidity, Sunset 5:09 PM). Pokhara 17°C Clear, Biratnagar 20°C Mist, Bharatpur 18°C.",
+    category: "Service",
+    keywords: ["weather", "kathmandu", "pokhara", "biratnagar", "forecast", "temperature", "mausam"],
+    actionTool: "weather",
+  },
+  {
+    id: "si-unicode",
+    title: "Nepali Unicode Typing & Preeti Converter",
+    url: "searlok.com/tools/nepali-typing",
+    snippet: "Type in Romanized English and convert instantly into Nepali Unicode Devanagari text, or convert legacy Preeti font text cleanly.",
+    category: "Service",
+    keywords: ["unicode", "preeti", "nepali", "typing", "font", "converter"],
+    actionTool: "unicode",
+  },
+  ...SURGING_NEWS.map((n) => ({
+    id: `news-${n.rank}`,
+    title: n.title,
+    url: `searlok.com/news/${n.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 42)}`,
+    snippet: n.summary,
+    category: "News" as const,
+    keywords: n.title.toLowerCase().split(/\s+/).concat(["news", "nepal", "surging"]),
+    actionTool: `news-${n.rank}`,
+  })),
+  {
+    id: "si-bhotu",
+    title: "PUNTE (पुन्टे) — Nepali & English AI Assistant",
+    url: "searlok.com/punte",
+    snippet: "Ask PUNTE (पुन्टे) anything in Nepali, Romanized Nepali, or English with live SearLok Nepal data for Patro, NEPSE, weather, and daily rates.",
+    category: "Service",
+    keywords: ["punte", "पुन्टे", "ai", "ask", "assistant", "chat", "nepali"],
+    actionTool: "bhotu",
+  },
+  {
+    id: "si-about",
+    title: "About SearLok — Nepal's Search Engine & Internet Portal",
+    url: "searlok.com/about",
+    snippet: "SearLok is Nepal's homegrown search engine and digital portal supporting English and Nepali.",
+    category: "Web",
+    keywords: ["searlok", "search", "engine", "nepal", "about"],
+  },
+];
+
+export const COPY = {
+  en: {
+    searchPlaceholder: "Search SearLok & live web",
+    goodEvening: "Good evening",
+    goodMorning: "Good morning",
+    goodDay: "Good afternoon",
+    goodNight: "Good night",
+    discover: "Discover",
+    search: "Search",
+    signIn: "Sign In",
+    madeInNepal: "Made in Nepal",
+    introTitle: "Search, news, markets and PUNTE (पुन्टे).",
+    introSub: "One Nepali home, in Nepali and English.",
+    exploreNiguro: "Explore SearLok",
+    allInOne: "all in one",
+    allServices: "All services",
+    upcomingDays: "Upcoming days",
+    seeAll: "See all",
+    holidays: "Holidays",
+    auspiciousTimes: "Auspicious times",
+    surgingNow: "Surging now",
+    surgingSub: "Most read in the last 4 hours",
+    learnMore: "Learn more",
+    customizeHome: "Customize home",
+    footerTagline: "First real search engine of Nepal.",
+    askBhotu: "Ask PUNTE (पुन्टे)",
+    todayNepali: "24 Mangsir",
+    yearLine: "Thursday, 2083",
+    adDate: "Dec 10, 2026",
+  },
+  ne: {
+    searchPlaceholder: "सर्चलोक र वेबमा खोज्नुहोस्",
+    goodEvening: "शुभ सन्ध्या",
+    goodMorning: "शुभ प्रभात",
+    goodDay: "शुभ दिन",
+    goodNight: "शुभ रात्री",
+    discover: "डिस्कभर",
+    search: "खोज",
+    signIn: "साइन इन",
+    madeInNepal: "नेपालमा निर्मित",
+    introTitle: "खोज, समाचार, बजार र पुन्टे (PUNTE)।",
+    introSub: "नेपाली र अङ्ग्रेजी दुवैमा एउटै नेपाली घर।",
+    exploreNiguro: "सर्चलोक एक्सप्लोर गर्नुहोस्",
+    allInOne: "सबै एउटैमा",
+    allServices: "सबै सेवाहरू",
+    upcomingDays: "आगामी दिनहरू",
+    seeAll: "सबै हेर्नुहोस्",
+    holidays: "बिदाहरू",
+    auspiciousTimes: "शुभ साइतहरू",
+    surgingNow: "अहिले ट्रेन्डिङ",
+    surgingSub: "पछिल्लो ४ घण्टामा धेरै पढिएका",
+    learnMore: "थप जान्नुहोस्",
+    customizeHome: "होमपेज सजाउनुहोस्",
+    footerTagline: "नेपालको पहिलो वास्तविक सर्च इन्जिन।",
+    askBhotu: "पुन्टे (PUNTE) सँग सोध्नुहोस्",
+    todayNepali: "२४ मंसिर",
+    yearLine: "बिहीबार, २०८३",
+    adDate: "१० डिसेम्बर २०२६",
+  },
+};

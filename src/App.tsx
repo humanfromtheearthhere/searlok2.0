@@ -1,0 +1,377 @@
+import { useState, useEffect, useCallback } from "react";
+import { Header } from "./components/Header";
+import { SearchHome } from "./components/SearchHome";
+import { DiscoverPortal } from "./components/DiscoverPortal";
+import { Footer } from "./components/Footer";
+import { BhotuModal } from "./components/BhotuModal";
+import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
+import {
+  CITIES_WEATHER,
+  CityWeather,
+  LangCode,
+  SpaceMode,
+  SURGING_NEWS,
+  SurgingStory,
+  COPY,
+  VERY_TRENDING_NEPAL,
+  VERY_TRENDING_GLOBAL,
+  TrendingSearchItem,
+} from "./data/niguroData";
+import { Compass, Search, Languages } from "lucide-react";
+
+const DEFAULT_SECTIONS: Record<string, boolean> = {
+  today: true,
+  intro: true,
+  nepse: true,
+  news: true,
+  extra: true,
+  services: true,
+};
+
+export default function App() {
+  const [space, setSpace] = useState<SpaceMode>("search");
+  const [lang, setLang] = useState<LangCode>("en");
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("ng_dark") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("ng_recent_q");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Live Trending Searches shared across Search Home and Header Search Icon
+  const [nepalTrends, setNepalTrends] = useState<TrendingSearchItem[]>(VERY_TRENDING_NEPAL);
+  const [globalTrends, setGlobalTrends] = useState<TrendingSearchItem[]>(VERY_TRENDING_GLOBAL);
+  const [trendsUpdatedAt, setTrendsUpdatedAt] = useState<string>("Live now");
+  const [trendsLoading, setTrendsLoading] = useState(false);
+  const [dismissedTrends, setDismissedTrends] = useState<string[]>([]);
+
+  const fetchLiveTrending = useCallback(async (force = false) => {
+    setTrendsLoading(true);
+    try {
+      const res = await fetch(`/api/trending${force ? "?refresh=1" : ""}`);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (Array.isArray(json.nepal) && json.nepal.length > 0) {
+        setNepalTrends(json.nepal);
+      }
+      if (Array.isArray(json.global) && json.global.length > 0) {
+        setGlobalTrends(json.global);
+      }
+      if (json.updatedAt) {
+        setTrendsUpdatedAt(json.updatedAt);
+      }
+      if (force) {
+        setDismissedTrends([]);
+      }
+    } catch {
+      // Keep curated live fallback if offline
+    } finally {
+      setTrendsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLiveTrending(false);
+  }, [fetchLiveTrending]);
+
+  const [selectedCity, setSelectedCity] = useState<CityWeather>(CITIES_WEATHER[0]);
+  const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem("ng_sections");
+      return saved ? { ...DEFAULT_SECTIONS, ...JSON.parse(saved) } : DEFAULT_SECTIONS;
+    } catch {
+      return DEFAULT_SECTIONS;
+    }
+  });
+  const [signedInUser, setSignedInUser] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("ng_user");
+    } catch {
+      return null;
+    }
+  });
+
+  const [bhotuState, setBhotuState] = useState<{ open: boolean; prompt?: string }>({
+    open: false,
+  });
+  const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+    try {
+      localStorage.setItem("ng_dark", darkMode ? "1" : "0");
+    } catch {}
+  }, [darkMode]);
+
+  const handleSearchSubmit = (q: string) => {
+    const clean = q.trim();
+    if (!clean) return;
+    setSearchQuery(clean);
+    setSpace("search");
+    // Ensure searched items automatically return into visible trends/searches
+    setDismissedTrends((prev) =>
+      prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())
+    );
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
+      try {
+        localStorage.setItem("ng_recent_q", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleRemoveRecent = (q: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((item) => item !== q);
+      try {
+        localStorage.setItem("ng_recent_q", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleClearRecent = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem("ng_recent_q");
+    } catch {}
+  };
+
+  const handleDismissTrend = (query: string) => {
+    setDismissedTrends((prev) => (prev.includes(query) ? prev : [...prev, query]));
+  };
+
+  const handleRestoreTrends = () => {
+    setDismissedTrends([]);
+  };
+
+  const handleOpenTool = (tool: string) => {
+    if (tool === "bhotu") {
+      setBhotuState({ open: true });
+      return;
+    }
+    if (tool === "menu") {
+      setActiveModal({ type: "menu" });
+      return;
+    }
+    if (tool === "weather") {
+      setActiveModal({ type: "weather" });
+      return;
+    }
+    if (tool === "patro") {
+      setActiveModal({ type: "patro" });
+      return;
+    }
+    if (tool === "nepse") {
+      setActiveModal({ type: "nepse" });
+      return;
+    }
+    if (tool === "rates") {
+      setActiveModal({ type: "rates" });
+      return;
+    }
+    if (tool === "forex") {
+      setActiveModal({ type: "forex" });
+      return;
+    }
+    if (tool === "unicode") {
+      setActiveModal({ type: "unicode" });
+      return;
+    }
+    if (tool === "auth") {
+      setActiveModal({ type: "auth" });
+      return;
+    }
+    if (tool === "news") {
+      setActiveModal({ type: "story", story: SURGING_NEWS[0] });
+      return;
+    }
+    if (tool.startsWith("news-")) {
+      const rank = Number(tool.split("-")[1]);
+      const found = SURGING_NEWS.find((s) => s.rank === rank) || SURGING_NEWS[0];
+      setActiveModal({ type: "story", story: found });
+      return;
+    }
+    const niceTitle =
+      tool.charAt(0).toUpperCase() + tool.slice(1).replace(/-/g, " ");
+    setActiveModal({ type: "info", title: `SearLok ${niceTitle}` });
+  };
+
+  const handleToggleSection = (key: string) => {
+    setVisibleSections((prev) => {
+      const next = { ...prev, [key]: !(prev[key] !== false) };
+      try {
+        localStorage.setItem("ng_sections", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleResetSections = () => {
+    setVisibleSections(DEFAULT_SECTIONS);
+    try {
+      localStorage.setItem("ng_sections", JSON.stringify(DEFAULT_SECTIONS));
+    } catch {}
+  };
+
+  const handleSignIn = (name: string | null) => {
+    setSignedInUser(name);
+    try {
+      if (name) localStorage.setItem("ng_user", name);
+      else localStorage.removeItem("ng_user");
+    } catch {}
+  };
+
+  const t = COPY[lang];
+
+  return (
+    <div className="min-h-dvh flex flex-col pt-[56px] bg-[var(--ng-canvas)] text-[var(--ng-ink)] transition-colors duration-200">
+      <Header
+        space={space}
+        hasActiveSearch={Boolean(searchQuery)}
+        onChangeSpace={(next) => {
+          setSpace(next);
+          if (next !== "search") setSearchQuery("");
+        }}
+        lang={lang}
+        onToggleLang={() => setLang((l) => (l === "en" ? "ne" : "en"))}
+        darkMode={darkMode}
+        onToggleDark={() => setDarkMode((d) => !d)}
+        onOpenMenu={() => setActiveModal({ type: "menu" })}
+        onOpenAuth={() => setActiveModal({ type: "auth" })}
+        onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
+        searchQuery={searchQuery}
+        onSearchSubmit={handleSearchSubmit}
+        onClearSearch={() => setSearchQuery("")}
+        signedInUser={signedInUser}
+        nepalTrends={nepalTrends}
+        globalTrends={globalTrends}
+        recentSearches={recentSearches}
+        dismissedTrends={dismissedTrends}
+        onRemoveRecent={handleRemoveRecent}
+        onClearRecent={handleClearRecent}
+        onDismissTrend={handleDismissTrend}
+        onRestoreTrends={handleRestoreTrends}
+      />
+
+      {space === "search" && (
+        <SearchHome
+          lang={lang}
+          activeQuery={searchQuery}
+          onSearchSubmit={handleSearchSubmit}
+          onClearSearch={() => setSearchQuery("")}
+          onGoDiscover={() => setSpace("discover")}
+          onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
+          onOpenTool={handleOpenTool}
+          selectedCity={selectedCity}
+          recentSearches={recentSearches}
+          onClearRecent={handleClearRecent}
+          onRemoveRecent={handleRemoveRecent}
+          nepalTrends={nepalTrends}
+          globalTrends={globalTrends}
+          trendsUpdatedAt={trendsUpdatedAt}
+          trendsLoading={trendsLoading}
+          onRefreshTrends={() => fetchLiveTrending(true)}
+          dismissedTrends={dismissedTrends}
+          onDismissTrend={handleDismissTrend}
+          onRestoreTrends={handleRestoreTrends}
+        />
+      )}
+
+      {space === "discover" && (
+        <DiscoverPortal
+          lang={lang}
+          selectedCity={selectedCity}
+          visibleSections={visibleSections}
+          onOpenCustomize={() => setActiveModal({ type: "customize" })}
+          onOpenWeatherPicker={() => setActiveModal({ type: "weather" })}
+          onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
+          onOpenTool={handleOpenTool}
+          onSelectStory={(story: SurgingStory) =>
+            setActiveModal({ type: "story", story })
+          }
+          onSwitchSpace={(next) => setSpace(next)}
+        />
+      )}
+
+      <Footer
+        lang={lang}
+        onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
+      />
+
+      {/* Mobile Bottom Transparent Glass Nav Bar */}
+      <nav
+        aria-label="Mobile spaces"
+        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ng-card)]/50 backdrop-blur-md border border-[var(--ng-line)]/80 shadow-lg"
+      >
+        {(
+          [
+            { id: "discover", label: t.discover, Icon: Compass },
+            { id: "search", label: t.search, Icon: Search },
+          ] as const
+        ).map(({ id, label, Icon }) => {
+          const active = space === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSpace(id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
+                active
+                  ? "bg-white/55 dark:bg-white/15 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-xs"
+                  : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setLang((l) => (l === "en" ? "ne" : "en"))}
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
+            lang === "ne"
+              ? "bg-white/55 dark:bg-white/15 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-xs"
+              : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
+          }`}
+        >
+          <Languages className="w-3.5 h-3.5" />
+          <span>{lang === "en" ? "ने" : "EN"}</span>
+        </button>
+      </nav>
+
+      <BhotuModal
+        open={bhotuState.open}
+        initialPrompt={bhotuState.prompt}
+        lang={lang}
+        onClose={() => setBhotuState({ open: false })}
+      />
+
+      <UtilityModals
+        modal={activeModal}
+        onClose={() => setActiveModal(null)}
+        selectedCity={selectedCity}
+        onSelectCity={setSelectedCity}
+        visibleSections={visibleSections}
+        onToggleSection={handleToggleSection}
+        onResetSections={handleResetSections}
+        signedInUser={signedInUser}
+        onSignIn={handleSignIn}
+        onOpenTool={handleOpenTool}
+        onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
+      />
+    </div>
+  );
+}

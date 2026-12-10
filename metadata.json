@@ -1,0 +1,8 @@
+{
+  "name": "Niguro",
+  "description": "Niguro is a search engine and Internet Portal. Find web, images, videos, news, and products instantly with Niguro — Nepal's first search engine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

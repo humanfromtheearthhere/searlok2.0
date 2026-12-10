@@ -1,0 +1,237 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ng-brand: #e10a17;
+  --ng-brand-hover: #c20813;
+  --ng-up: #16a34a;
+  --ng-canvas: #f8f8fa;
+  --ng-card: #ffffff;
+  --ng-fill: #f3f4f6;
+  --ng-fill-2: #e9ebef;
+  --ng-tile: hsl(357 78% 95%);
+  --ng-ink-strong: hsl(220 18% 13%);
+  --ng-ink: hsl(220 12% 24%);
+  --ng-sub: hsl(220 9% 45%);
+  --ng-faint: hsl(220 8% 58%);
+  --ng-line: #e7e8ec;
+  --ng-ft-rule: hsl(220 10% 30% / 0.12);
+  --ng-red: hsl(2 76% 52%);
+  --ng-font: "Fira Sans", "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ng-font-head: "Fredoka", "Baloo 2", "Fira Sans", sans-serif;
+}
+
+.dark {
+  --ng-brand: #ef2330;
+  --ng-brand-hover: #d81622;
+  --ng-up: #22c55e;
+  --ng-canvas: hsl(357 16% 6%);
+  --ng-card: hsl(357 13% 10%);
+  --ng-fill: hsl(357 11% 14%);
+  --ng-fill-2: hsl(357 12% 18%);
+  --ng-tile: hsl(357 35% 18%);
+  --ng-ink-strong: hsl(0 0% 98%);
+  --ng-ink: hsl(0 0% 93%);
+  --ng-sub: hsl(357 6% 64%);
+  --ng-faint: hsl(357 5% 50%);
+  --ng-line: hsl(357 10% 19%);
+  --ng-ft-rule: hsl(357 10% 19%);
+  --ng-red: hsl(2 84% 64%);
+}
+
+html,
+body {
+  font-family: var(--ng-font);
+  background-color: var(--ng-canvas);
+  color: var(--ng-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-ng-head {
+  font-family: var(--ng-font-head);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* SearLok signature drifting cloud scallop edge under the Discover/Social header */
+.ng-top-cloud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 13px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: inset 0 2px var(--ng-card);
+  filter: drop-shadow(0 2px 2px hsl(220 20% 20% / 0.1));
+}
+
+.dark .ng-top-cloud {
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.65));
+}
+
+.ng-top-cloud::before,
+.ng-top-cloud::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-color: var(--ng-card);
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+}
+
+.ng-top-cloud::before {
+  left: -60px;
+  right: -60px;
+  -webkit-mask-image: radial-gradient(circle at 50% -5px, #000 0 12px, transparent 12.5px);
+  mask-image: radial-gradient(circle at 50% -5px, #000 0 12px, transparent 12.5px);
+  -webkit-mask-size: 30px 13px;
+  mask-size: 30px 13px;
+  animation: ng-hdr-puffs-a 14s linear infinite;
+}
+
+.ng-top-cloud::after {
+  left: -64px;
+  right: -64px;
+  -webkit-mask-image: radial-gradient(circle at 50% -10px, #000 0 21px, transparent 21.5px);
+  mask-image: radial-gradient(circle at 50% -10px, #000 0 21px, transparent 21.5px);
+  -webkit-mask-size: 64px 13px;
+  mask-size: 64px 13px;
+  -webkit-mask-position: 15px 0;
+  mask-position: 15px 0;
+  animation: ng-hdr-puffs-b 14.336s linear infinite;
+}
+
+@keyframes ng-hdr-puffs-a {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(30px);
+  }
+}
+
+@keyframes ng-hdr-puffs-b {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-64px);
+  }
+}
+
+/* Sky hero banner animations (Morning / Day / Evening / Night) */
+.ng-sky-evening {
+  background: linear-gradient(155deg, #2d1424 0%, #701d32 38%, #c9373f 76%, #ee8959 100%);
+}
+.ng-sky-morning {
+  background: linear-gradient(155deg, #2b4560 0%, #6d597a 42%, #b56576 76%, #eaac8b 100%);
+}
+.ng-sky-day {
+  background: linear-gradient(155deg, #1b65a6 0%, #3a9bdc 52%, #7ec8f2 100%);
+}
+.ng-sky-night {
+  background: linear-gradient(155deg, #120b14 0%, #241426 50%, #3a1a28 100%);
+}
+
+@keyframes ng-cloud-drift {
+  from {
+    transform: translateX(-140px);
+  }
+  to {
+    transform: translateX(760px);
+  }
+}
+
+.ng-cloud-drift-1 {
+  animation: ng-cloud-drift 48s linear infinite;
+}
+.ng-cloud-drift-2 {
+  animation: ng-cloud-drift 68s linear infinite -25s;
+}
+
+@keyframes ng-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.ng-star-twinkle {
+  animation: ng-twinkle 3s ease-in-out infinite;
+}
+
+/* Bhotu mascot peeking & hop animation */
+@keyframes ng-peek {
+  0%,
+  4% {
+    transform: translate(-50%, 108%) rotate(0deg);
+  }
+  10%,
+  17% {
+    transform: translate(-50%, 24%) rotate(-8deg);
+  }
+  21%,
+  28% {
+    transform: translate(-50%, 26%) rotate(7deg);
+  }
+  34%,
+  66% {
+    transform: translate(-50%, 0%) rotate(0deg);
+  }
+  48% {
+    transform: translate(-50%, 0%) rotate(-3deg);
+  }
+  58% {
+    transform: translate(-50%, 0%) rotate(3deg);
+  }
+  74%,
+  100% {
+    transform: translate(-50%, 108%) rotate(0deg);
+  }
+}
+
+@keyframes ng-hop {
+  0% {
+    transform: translate(-50%, 26%) rotate(0deg);
+  }
+  45% {
+    transform: translate(-50%, -14%) rotate(-5deg);
+  }
+  70% {
+    transform: translate(-50%, 2%) rotate(3deg);
+  }
+  100% {
+    transform: translate(-50%, 0%) rotate(0deg);
+  }
+}
+
+.ng-bhotu-peek {
+  animation: ng-peek 9s cubic-bezier(0.45, 0.05, 0.3, 1) infinite;
+}
+
+.ng-bhotu-hop {
+  animation: ng-hop 0.65s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-top-cloud::before,
+  .ng-top-cloud::after,
+  .ng-cloud-drift-1,
+  .ng-cloud-drift-2,
+  .ng-star-twinkle,
+  .ng-bhotu-peek,
+  .ng-bhotu-hop {
+    animation: none !important;
+  }
+}

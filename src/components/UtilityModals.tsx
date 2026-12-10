@@ -1,0 +1,844 @@
+import React, { useState } from "react";
+import {
+  X,
+  Check,
+  MapPin,
+  Search,
+  Calendar,
+  TrendingUp,
+  Newspaper,
+  CloudSun,
+  Sparkles,
+  Copy,
+  User,
+} from "lucide-react";
+import {
+  CITIES_WEATHER,
+  CityWeather,
+  MANGSIR_CALENDAR,
+  NEPSE_DATA,
+  QUICK_RATES,
+  SurgingStory,
+  UPCOMING_EVENTS,
+  SERVICES_GRID,
+} from "../data/niguroData";
+import { NiguroLogo } from "./NiguroLogo";
+
+export type ActiveModalType =
+  | null
+  | { type: "menu" }
+  | { type: "weather" }
+  | { type: "patro" }
+  | { type: "nepse" }
+  | { type: "rates" }
+  | { type: "forex" }
+  | { type: "unicode" }
+  | { type: "customize" }
+  | { type: "auth" }
+  | { type: "story"; story: SurgingStory }
+  | { type: "info"; title: string };
+
+interface UtilityModalsProps {
+  modal: ActiveModalType;
+  onClose: () => void;
+  selectedCity: CityWeather;
+  onSelectCity: (city: CityWeather) => void;
+  visibleSections: Record<string, boolean>;
+  onToggleSection: (key: string) => void;
+  onResetSections: () => void;
+  signedInUser: string | null;
+  onSignIn: (name: string | null) => void;
+  onOpenTool: (tool: string) => void;
+  onOpenBhotu: (prompt?: string) => void;
+}
+
+const ROMAN_MAP: Record<string, string> = {
+  namaste: "नमस्ते",
+  nepal: "नेपाल",
+  kathmandu: "काठमाडौँ",
+  searlok: "सर्चलोक",
+  pokhara: "पोखरा",
+  punte: "पुन्टे",
+  ramro: "राम्रो",
+  dhanyabad: "धन्यवाद",
+  mangsir: "मंसिर",
+  aaja: "आज",
+  bholi: "भोलि",
+  subha: "शुभ",
+  desh: "देश",
+};
+
+const FOREX_RATES = [
+  { code: "USD", name: "US Dollar", buy: "135.42", sell: "136.02" },
+  { code: "EUR", name: "Euro", buy: "142.88", sell: "143.51" },
+  { code: "GBP", name: "British Pound", buy: "172.10", sell: "172.86" },
+  { code: "AUD", name: "Australian Dollar", buy: "87.15", sell: "87.54" },
+  { code: "INR", name: "Indian Rupee (100)", buy: "160.00", sell: "160.15" },
+  { code: "AED", name: "UAE Dirham", buy: "36.87", sell: "37.03" },
+];
+
+export const UtilityModals: React.FC<UtilityModalsProps> = ({
+  modal,
+  onClose,
+  selectedCity,
+  onSelectCity,
+  visibleSections,
+  onToggleSection,
+  onResetSections,
+  signedInUser,
+  onSignIn,
+  onOpenTool,
+  onOpenBhotu,
+}) => {
+  const [menuSearch, setMenuSearch] = useState("");
+  const [bsDayInput, setBsDayInput] = useState(24);
+  const [romanText, setRomanText] = useState("namaste nepal");
+  const [copied, setCopied] = useState(false);
+  const [nameInput, setNameInput] = useState(signedInUser || "");
+  const [locateNote, setLocateNote] = useState("");
+
+  if (!modal) return null;
+
+  const convertedUnicode = romanText
+    .split(/\s+/)
+    .map((w) => ROMAN_MAP[w.toLowerCase()] || w)
+    .join(" ");
+
+  if (modal.type === "menu") {
+    const filteredServices = SERVICES_GRID.filter(
+      (s) =>
+        !menuSearch.trim() ||
+        s.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
+        s.desc.toLowerCase().includes(menuSearch.toLowerCase())
+    );
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="SearLok Services Menu"
+        className="fixed inset-0 z-50 bg-[var(--ng-canvas)] overflow-y-auto"
+      >
+        <div className="sticky top-0 z-10 bg-[var(--ng-card)] border-b border-[var(--ng-line)] px-4 sm:px-6 h-[56px] flex items-center gap-3">
+          <NiguroLogo size="sm" />
+          <div className="flex-1 max-w-[460px] mx-auto relative">
+            <Search className="w-4 h-4 text-[var(--ng-faint)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              placeholder="Search services, settings and more"
+              className="w-full h-9 pl-9 pr-4 rounded-full bg-[var(--ng-fill)] text-sm text-[var(--ng-ink)] outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="w-9 h-9 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-ink-strong)] cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="max-w-[900px] mx-auto p-4 sm:p-8 space-y-6">
+          {!signedInUser && (
+            <div className="rounded-2xl bg-[var(--ng-card)] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-[var(--ng-tile)] text-[var(--ng-brand)] grid place-items-center">
+                  <User className="w-5 h-5" />
+                </span>
+                <div>
+                  <b className="block text-sm text-[var(--ng-ink-strong)]">Join SearLok</b>
+                  <small className="text-xs text-[var(--ng-sub)]">
+                    Keep your recent searches, language, and Nepal city preferences
+                  </small>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenTool("auth")}
+                className="px-4 py-2 rounded-full bg-[var(--ng-brand)] text-white text-xs font-bold cursor-pointer"
+              >
+                Sign In
+              </button>
+            </div>
+          )}
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ng-sub)] mb-3">
+              Your shortcuts
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: "Patro", Icon: Calendar, tool: "patro" },
+                { label: "News", Icon: Newspaper, tool: "news" },
+                { label: "Weather", Icon: CloudSun, tool: "weather" },
+                { label: "NEPSE", Icon: TrendingUp, tool: "nepse" },
+                { label: "PUNTE (पुन्टे)", Icon: Sparkles, tool: "bhotu" },
+              ].map(({ label, Icon, tool }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (tool === "bhotu") onOpenBhotu();
+                    else onOpenTool(tool);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--ng-card)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] cursor-pointer"
+                >
+                  <Icon className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ng-sub)] mb-3">
+              All Services
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {filteredServices.map((svc) => (
+                <button
+                  key={svc.name}
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenTool(svc.slug);
+                  }}
+                  className="rounded-xl bg-[var(--ng-card)] p-4 text-left hover:ring-1 hover:ring-[var(--ng-brand)]/40 transition-all cursor-pointer"
+                >
+                  <span className="block text-sm font-bold text-[var(--ng-ink-strong)]">
+                    {svc.name}
+                  </span>
+                  <span className="block text-xs text-[var(--ng-sub)] mt-1">
+                    {svc.desc}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[540px] max-h-[85dvh] overflow-y-auto rounded-2xl bg-[var(--ng-card)] border border-[var(--ng-line)] shadow-2xl p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {modal.type === "weather" && (
+          <div>
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-sub)]">
+                  Pick your city
+                </span>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
+                  Weather city
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectCity(CITIES_WEATHER[0]);
+                setLocateNote("Set to Kathmandu Valley (27.7172° N, 85.3240° E)");
+              }}
+              className="w-full mb-3 py-2.5 px-4 rounded-xl bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <MapPin className="w-4 h-4 text-[var(--ng-brand)]" />
+              <span>Use my location</span>
+            </button>
+
+            {locateNote && (
+              <p className="text-xs text-[var(--ng-brand)] font-semibold mb-2 text-center">
+                {locateNote}
+              </p>
+            )}
+
+            <ul className="divide-y divide-[var(--ng-line)]">
+              {CITIES_WEATHER.map((c) => {
+                const active = c.city === selectedCity.city;
+                return (
+                  <li key={c.city}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectCity(c);
+                        onClose();
+                      }}
+                      className="w-full py-2.5 px-2 flex items-center justify-between text-left hover:bg-[var(--ng-fill)] rounded-lg cursor-pointer"
+                    >
+                      <div>
+                        <span className="text-sm font-bold text-[var(--ng-ink-strong)]">
+                          {c.city}
+                        </span>
+                        <span className="ml-2 text-xs text-[var(--ng-sub)]">
+                          {c.cityNe} · {c.temp}°C ({c.condition})
+                        </span>
+                      </div>
+                      {active && <Check className="w-4 h-4 text-[var(--ng-brand)]" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {modal.type === "patro" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  SearLok Patro
+                </span>
+                <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)]">
+                  Mangsir 2083 BS
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5 text-center text-xs bg-[var(--ng-fill)] p-3 rounded-xl tabular-nums">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, idx) => (
+                <span
+                  key={d}
+                  className={`font-bold pb-1 ${
+                    idx === 6 ? "text-[var(--ng-brand)]" : "text-[var(--ng-sub)]"
+                  }`}
+                >
+                  {d}
+                </span>
+              ))}
+              <span />
+              <span />
+              {MANGSIR_CALENDAR.map((d) => (
+                <button
+                  key={d.day}
+                  type="button"
+                  onClick={() => setBsDayInput(d.day)}
+                  className={`py-1.5 rounded-lg font-bold cursor-pointer ${
+                    d.day === bsDayInput
+                      ? "bg-[var(--ng-brand)] text-white"
+                      : d.holiday
+                      ? "text-[var(--ng-brand)] hover:bg-[var(--ng-card)]"
+                      : "text-[var(--ng-ink-strong)] hover:bg-[var(--ng-card)]"
+                  }`}
+                >
+                  {d.day}
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded-xl bg-[var(--ng-fill)] p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase text-[var(--ng-sub)]">
+                  BS ⇄ AD Date Converter
+                </div>
+                <div className="text-sm font-extrabold text-[var(--ng-ink-strong)] mt-0.5 tabular-nums">
+                  {bsDayInput} Mangsir, 2083 BS = Dec {bsDayInput - 14 > 0 ? bsDayInput - 14 : 16 + bsDayInput},{" "}
+                  {bsDayInput - 14 > 0 ? "2026" : "2026 (Nov)"} AD
+                </div>
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={29}
+                value={bsDayInput}
+                onChange={(e) =>
+                  setBsDayInput(Math.min(29, Math.max(1, Number(e.target.value) || 1)))
+                }
+                aria-label="Mangsir day"
+                className="w-16 h-9 px-2 rounded-lg bg-[var(--ng-card)] text-center text-sm font-bold text-[var(--ng-ink-strong)] tabular-nums"
+              />
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase text-[var(--ng-sub)] mb-2">
+                Upcoming Events &amp; Holidays
+              </h3>
+              <div className="space-y-2">
+                {UPCOMING_EVENTS.map((ev) => (
+                  <div
+                    key={ev.day}
+                    className="flex items-center justify-between rounded-xl bg-[var(--ng-fill)]/70 px-3 py-2 text-xs"
+                  >
+                    <span className="font-bold text-[var(--ng-ink-strong)]">
+                      {ev.day} {ev.month} · {ev.title}
+                    </span>
+                    <span className="text-[var(--ng-sub)]">{ev.weekday}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {modal.type === "nepse" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  Nepal Stock Exchange
+                </span>
+                <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
+                  NEPSE {NEPSE_DATA.index}{" "}
+                  <span className="text-sm text-[var(--ng-up)]">▲ {NEPSE_DATA.change}</span>
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {NEPSE_DATA.stats.map((s) => (
+                <div key={s.label} className="rounded-xl bg-[var(--ng-fill)] p-3">
+                  <span className="text-xs text-[var(--ng-sub)]">{s.label}</span>
+                  <b className="block text-sm font-extrabold text-[var(--ng-ink-strong)] tabular-nums mt-0.5">
+                    {s.value}
+                  </b>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase text-[var(--ng-sub)] mb-2">
+                Top Gainers
+              </h3>
+              <div className="space-y-1.5">
+                {NEPSE_DATA.gainers.map((g) => (
+                  <div
+                    key={g.symbol}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--ng-fill)]/60 text-xs tabular-nums"
+                  >
+                    <span className="font-bold text-[var(--ng-ink-strong)]">
+                      {g.symbol}{" "}
+                      <span className="font-normal text-[var(--ng-sub)]">
+                        — {g.name}
+                      </span>
+                    </span>
+                    <span className="font-bold text-[var(--ng-up)]">
+                      Rs {g.ltp} ({g.pct})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase text-[var(--ng-sub)] mb-2">
+                Top Losers
+              </h3>
+              <div className="space-y-1.5">
+                {NEPSE_DATA.losers.map((l) => (
+                  <div
+                    key={l.symbol}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--ng-fill)]/60 text-xs tabular-nums"
+                  >
+                    <span className="font-bold text-[var(--ng-ink-strong)]">
+                      {l.symbol}{" "}
+                      <span className="font-normal text-[var(--ng-sub)]">
+                        — {l.name}
+                      </span>
+                    </span>
+                    <span className="font-bold text-[var(--ng-red)]">
+                      Rs {l.ltp} ({l.pct})
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(modal.type === "rates" || modal.type === "forex") && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  24 Mangsir, 2083 BS
+                </span>
+                <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)]">
+                  Today’s Nepal Rates &amp; NRB Forex
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {QUICK_RATES.slice(1).map((r) => (
+                <div key={r.id} className="rounded-xl bg-[var(--ng-fill)] p-3">
+                  <span className="text-xs text-[var(--ng-sub)]">{r.label}</span>
+                  <b className="block text-base font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
+                    {r.value}
+                  </b>
+                  <span className="text-[11px] text-[var(--ng-faint)]">{r.sub}</span>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-bold uppercase text-[var(--ng-sub)] mb-2">
+                NRB Foreign Exchange (NPR)
+              </h3>
+              <div className="divide-y divide-[var(--ng-line)] text-xs tabular-nums">
+                {FOREX_RATES.map((fx) => (
+                  <div key={fx.code} className="py-2 flex items-center justify-between">
+                    <span className="font-bold text-[var(--ng-ink-strong)]">
+                      {fx.code}{" "}
+                      <span className="font-normal text-[var(--ng-sub)]">
+                        · {fx.name}
+                      </span>
+                    </span>
+                    <span className="text-[var(--ng-ink)]">
+                      Buy <b>{fx.buy}</b> · Sell <b>{fx.sell}</b>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {modal.type === "unicode" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  SearLok Tools
+                </span>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
+                  Romanized Nepali Unicode Typing
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--ng-sub)] mb-1">
+                Type words (try: namaste nepal, kathmandu, pokhara, searlok, dhanyabad)
+              </label>
+              <textarea
+                rows={3}
+                value={romanText}
+                onChange={(e) => setRomanText(e.target.value)}
+                className="w-full rounded-xl bg-[var(--ng-fill)] p-3 text-sm text-[var(--ng-ink)] outline-none"
+              />
+            </div>
+
+            <div className="rounded-xl bg-[var(--ng-fill)] p-3">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-[var(--ng-brand)]">
+                  Nepali Unicode Output
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(convertedUnicode);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ng-ink-strong)] cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
+              </div>
+              <p className="text-base font-semibold text-[var(--ng-ink-strong)]">
+                {convertedUnicode}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {modal.type === "story" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-[var(--ng-brand)]">
+                  {modal.story.category} · {modal.story.stat}
+                </span>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)] mt-1 leading-snug">
+                  {modal.story.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="aspect-[16/9] rounded-xl overflow-hidden bg-[var(--ng-fill)]">
+              <img
+                src={modal.story.image}
+                alt={modal.story.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <p className="text-sm leading-relaxed text-[var(--ng-ink)]">
+              {modal.story.summary}
+            </p>
+
+            <div className="pt-2 flex items-center justify-between border-t border-[var(--ng-line)]">
+              <span className="text-xs text-[var(--ng-sub)]">
+                SearLok News Desk · {modal.story.timeAgo}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const title = modal.story.title;
+                  onClose();
+                  onOpenBhotu(`Explain the context behind this Nepal news: ${title}`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--ng-brand)] text-white text-xs font-bold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Ask PUNTE (पुन्टे) about this</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {modal.type === "customize" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
+                  Customize home
+                </h2>
+                <p className="text-xs text-[var(--ng-sub)]">
+                  Choose what shows in Discover. Saved in this browser.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-[var(--ng-line)]">
+              {[
+                { key: "today", label: "Today & Nepali Calendar" },
+                { key: "intro", label: "Made in Nepal & Explore SearLok" },
+                { key: "nepse", label: "NEPSE Live Market" },
+                { key: "news", label: "Today's Nepal News" },
+                { key: "extra", label: "Rashifal & Nepali FM Radio" },
+                { key: "services", label: "Our Services Grid" },
+              ].map((sec) => {
+                const enabled = visibleSections[sec.key] !== false;
+                return (
+                  <div
+                    key={sec.key}
+                    className="py-3 flex items-center justify-between"
+                  >
+                    <span className="text-sm font-semibold text-[var(--ng-ink-strong)]">
+                      {sec.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onToggleSection(sec.key)}
+                      aria-pressed={enabled}
+                      className={`w-11 h-6 rounded-full transition-colors p-0.5 cursor-pointer ${
+                        enabled ? "bg-[var(--ng-brand)]" : "bg-[var(--ng-fill-2)]"
+                      }`}
+                    >
+                      <span
+                        className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                          enabled ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-between pt-2">
+              <button
+                type="button"
+                onClick={onResetSections}
+                className="px-4 py-2 rounded-full bg-[var(--ng-fill)] text-xs font-bold text-[var(--ng-ink-strong)] cursor-pointer"
+              >
+                Reset to Default
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-5 py-2 rounded-full bg-[var(--ng-brand)] text-white text-xs font-bold cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+
+        {modal.type === "auth" && (
+          <div className="space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  SearLok ID
+                </span>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
+                  {signedInUser ? `Signed in as ${signedInUser}` : "Sign in to SearLok"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {signedInUser ? (
+              <div className="space-y-3">
+                <p className="text-sm text-[var(--ng-sub)]">
+                  Your SearLok preferences, recent searches, and city weather are active for{" "}
+                  <strong className="text-[var(--ng-ink-strong)]">{signedInUser}</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSignIn(null);
+                    onClose();
+                  }}
+                  className="w-full py-2.5 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-red)] cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!nameInput.trim()) return;
+                  onSignIn(nameInput.trim());
+                  onClose();
+                }}
+                className="space-y-3"
+              >
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--ng-sub)] mb-1">
+                    Display Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    placeholder="e.g. Aarav Shrestha"
+                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--ng-fill)] text-sm text-[var(--ng-ink)] outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-full bg-[var(--ng-brand)] hover:bg-[var(--ng-brand-hover)] text-white text-xs font-bold cursor-pointer"
+                >
+                  Continue with SearLok ID
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {modal.type === "info" && (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="text-xs font-semibold text-[var(--ng-brand)]">
+                  SearLok Portal
+                </span>
+                <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
+                  {modal.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-[var(--ng-ink)] leading-relaxed">
+              {modal.title === "Privacy"
+                ? "SearLok respects your privacy. Your recent searches, language choice, and selected Nepal city stay in your browser and are never sold to third parties."
+                : modal.title === "Terms"
+                ? "By using SearLok, you agree to use our live web search, PUNTE (पुन्टे) assistant, and Nepal portal utilities responsibly and in compliance with applicable laws."
+                : modal.title === "Community Guidelines"
+                ? "SearLok promotes accurate, respectful, and helpful information across English and Nepali search results, keeping public discourse constructive and safe."
+                : modal.title === "Editorial Policy"
+                ? "News wires, NEPSE market indicators, and daily Nepal utilities on SearLok prioritize verified primary sources and transparent source attribution."
+                : modal.title === "Disclaimer"
+                ? "Live web search snippets, market quotes, and daily commodity rates are surfaced for informational convenience. Always confirm critical financial or official filings directly with primary authorities."
+                : modal.title === "Help" || modal.title === "Contact Us" || modal.title === "Send feedback"
+                ? "Need help with SearLok search, PUNTE (पुन्टे), or Nepali Patro & market tools? Reach our team at support@searlok.com or try asking PUNTE directly."
+                : "SearLok is Nepal’s homegrown search engine and internet portal bringing together live English & Nepali web search, PUNTE (पुन्टे) AI, Bikram Sambat Patro, NEPSE live markets, Nepal news, and weather."}
+            </p>
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-full bg-[var(--ng-brand)] text-white text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
