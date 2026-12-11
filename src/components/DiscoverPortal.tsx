@@ -31,8 +31,6 @@ import {
   LangCode,
   CityWeather,
   QUICK_RATES,
-  MANGSIR_CALENDAR,
-  UPCOMING_EVENTS,
   EXPLORE_CARDS,
   NEPSE_DATA,
   SURGING_NEWS,
@@ -43,6 +41,12 @@ import {
   SkyPeriod,
 } from "../data/niguroData";
 import { NepalFlagIcon, PUNTE_LOGO_SRC } from "./NiguroLogo";
+import {
+  useLiveNepalCalendar,
+  buildBsMonthCalendar,
+  getUpcomingNepaliEvents,
+  toDevanagariDigits,
+} from "../utils/nepaliCalendar";
 
 interface DiscoverPortalProps {
   lang: LangCode;
@@ -75,35 +79,26 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
   onSwitchSpace,
 }) => {
   const t = COPY[lang];
+  const cal = useLiveNepalCalendar();
+  const monthGrid = buildBsMonthCalendar(cal.bs.year, cal.bs.month, cal.bs);
+  const upcomingEvents = getUpcomingNepaliEvents(new Date(), 3);
 
-  const [clock, setClock] = useState("05:29 PM");
-  const [skyPeriod, setSkyPeriod] = useState<SkyPeriod>("evening");
+  const defaultSky: SkyPeriod =
+    cal.hour24 >= 5 && cal.hour24 < 11
+      ? "morning"
+      : cal.hour24 >= 11 && cal.hour24 < 16
+      ? "day"
+      : cal.hour24 >= 16 && cal.hour24 < 19
+      ? "evening"
+      : "night";
+
+  const [skyPeriod, setSkyPeriod] = useState<SkyPeriod>(defaultSky);
   const [bhotuIdx, setBhotuIdx] = useState(0);
   const [bhotuHop, setBhotuHop] = useState(false);
   const [nepseTab, setNepseTab] = useState<"gainers" | "losers">("gainers");
   const [horoSign, setHoroSign] = useState(HOROSCOPE_SIGNS[0].sign);
   const [playingStation, setPlayingStation] = useState<string | null>(null);
   const [servicesOpen, setServicesOpen] = useState(true);
-
-  useEffect(() => {
-    const updateClock = () => {
-      try {
-        const now = new Date();
-        const ktm = new Intl.DateTimeFormat("en-US", {
-          timeZone: "Asia/Kathmandu",
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true,
-        }).format(now);
-        setClock(ktm);
-      } catch {
-        setClock("05:29 PM");
-      }
-    };
-    updateClock();
-    const id = window.setInterval(updateClock, 15000);
-    return () => window.clearInterval(id);
-  }, []);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -331,9 +326,11 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                       </div>
 
                       <p className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-                        {t.todayNepali}{" "}
+                        {lang === "ne" ? cal.bsShortNe : cal.bsShort}{" "}
                         <small className="text-sm sm:text-base font-medium text-white/80 ml-1">
-                          Bihibar, 2083
+                          {lang === "ne"
+                            ? `${cal.weekdayNe}, ${toDevanagariDigits(cal.bs.year)}`
+                            : `${cal.weekdayRoman}, ${cal.bs.year}`}
                         </small>
                       </p>
 
@@ -374,26 +371,48 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                   </div>
                 </div>
 
-                {/* Today Details & Mini Mangsir Calendar */}
-                <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-5 items-center border-b border-[var(--ng-line)]">
+                {/* Today Details, Special Today & Live Monthly Calendar */}
+                <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5 items-center border-b border-[var(--ng-line)]">
                   <div>
                     <h2
                       id="ng-today-title"
                       className="text-2xl font-extrabold text-[var(--ng-ink-strong)] leading-tight"
                     >
-                      {t.todayNepali}
+                      {lang === "ne" ? cal.bsShortNe : cal.bsShort}
                     </h2>
                     <p className="text-sm font-semibold text-[var(--ng-ink)] mt-0.5">
-                      {t.yearLine}
+                      {lang === "ne"
+                        ? `${cal.weekdayNe}, ${toDevanagariDigits(cal.bs.year)}`
+                        : `${cal.weekdayEn}, ${cal.bs.year}`}
                     </p>
-                    <p className="text-xs text-[var(--ng-sub)] mt-0.5">{t.adDate}</p>
+                    <p className="text-xs text-[var(--ng-sub)] mt-0.5">
+                      {lang === "ne" ? cal.adFormattedNe : cal.adFormatted}
+                    </p>
                     <p className="text-xs text-[var(--ng-ink)] mt-2 font-medium">
-                      मार्गशीर्ष शुक्लपक्ष प्रतिपदा
+                      {lang === "ne" ? cal.tithiLineNe : cal.tithiLineEn}
                     </p>
-                    <p className="text-xs text-[var(--ng-sub)]">Nepal Sambat 1147</p>
+                    <p className="text-xs text-[var(--ng-sub)]">
+                      Nepal Sambat {cal.nepalSambat}
+                    </p>
                     <p className="mt-2.5 text-sm font-bold text-[var(--ng-brand)] tabular-nums">
-                      {clock} <span className="text-[11px] font-medium text-[var(--ng-faint)]">NPT</span>
+                      {cal.clock12}{" "}
+                      <span className="text-[11px] font-medium text-[var(--ng-faint)]">NPT</span>
                     </p>
+
+                    <div className="mt-3 rounded-xl bg-[var(--ng-brand)]/8 border border-[var(--ng-brand)]/25 p-2.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ng-brand)]">
+                        <Sparkles className="w-3 h-3 shrink-0" />
+                        <span>{lang === "ne" ? "आजको विशेष" : "Special Today"}</span>
+                      </div>
+                      <p className="text-xs font-extrabold text-[var(--ng-ink-strong)] mt-0.5">
+                        {lang === "ne" ? cal.specialToday.titleNe : cal.specialToday.title}
+                      </p>
+                      <p className="text-[11px] text-[var(--ng-sub)] mt-0.5 leading-snug">
+                        {lang === "ne"
+                          ? cal.specialToday.descriptionNe
+                          : cal.specialToday.description}
+                      </p>
+                    </div>
                   </div>
 
                   <button
@@ -402,6 +421,16 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                     aria-label="Open full Nepali Calendar"
                     className="w-full text-left rounded-xl bg-[var(--ng-fill)]/70 hover:bg-[var(--ng-fill)] p-3 transition-colors cursor-pointer"
                   >
+                    <div className="flex items-center justify-between mb-2 px-1">
+                      <span className="text-xs font-extrabold text-[var(--ng-ink-strong)]">
+                        {lang === "ne"
+                          ? `${monthGrid.monthNameNe} ${toDevanagariDigits(cal.bs.year)}`
+                          : `${monthGrid.monthName} ${cal.bs.year} BS`}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[var(--ng-brand)]">
+                        Full Patro &amp; Converter →
+                      </span>
+                    </div>
                     <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[var(--ng-sub)] mb-1.5">
                       <span>Sun</span>
                       <span>Mon</span>
@@ -412,20 +441,27 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                       <span className="text-[var(--ng-brand)]">Sat</span>
                     </div>
                     <div className="grid grid-cols-7 gap-1 text-center text-xs tabular-nums">
-                      <span />
-                      <span />
-                      {MANGSIR_CALENDAR.map((d) => (
+                      {Array.from({ length: monthGrid.startOffset }).map((_, i) => (
+                        <span key={`empty-${i}`} />
+                      ))}
+                      {monthGrid.days.map((d) => (
                         <span
                           key={d.day}
-                          className={`py-1 rounded-md font-semibold ${
-                            d.today
+                          className={`py-1 rounded-md font-semibold relative ${
+                            d.isToday
                               ? "bg-[var(--ng-brand)] text-white font-extrabold shadow-xs"
-                              : d.holiday
+                              : d.isHoliday
                               ? "text-[var(--ng-brand)]"
                               : "text-[var(--ng-ink)]"
                           }`}
                         >
                           {d.day}
+                          {d.hasEventBadge && !d.isToday && (
+                            <span
+                              className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--ng-brand)]"
+                              aria-hidden="true"
+                            />
+                          )}
                         </span>
                       ))}
                     </div>
@@ -449,9 +485,9 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {UPCOMING_EVENTS.map((ev) => (
+                    {upcomingEvents.map((ev) => (
                       <button
-                        key={ev.day}
+                        key={`${ev.day}-${ev.month}`}
                         type="button"
                         onClick={() => onOpenTool("patro")}
                         className={`text-left rounded-xl p-3 border transition-colors cursor-pointer ${
@@ -466,7 +502,7 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                         <span className="block text-base font-extrabold text-[var(--ng-ink-strong)] mt-0.5 tabular-nums">
                           {ev.day}{" "}
                           <small className="text-xs font-semibold text-[var(--ng-sub)]">
-                            {ev.month}
+                            {lang === "ne" ? ev.monthNe : ev.month}
                           </small>
                         </span>
                         <span
@@ -479,7 +515,7 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                           {lang === "ne" ? ev.titleNe : ev.title}
                         </span>
                         <span className="block text-[11px] text-[var(--ng-faint)] mt-0.5">
-                          {ev.weekday}
+                          {lang === "ne" ? ev.weekdayNe : ev.weekday} · {ev.adLabel}
                         </span>
                       </button>
                     ))}
@@ -941,7 +977,9 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                         <Star className="w-4 h-4 text-amber-500" />
                         <span>Today’s Rashifal</span>
                       </h3>
-                      <span className="text-xs text-[var(--ng-sub)]">24 Mangsir</span>
+                      <span className="text-xs text-[var(--ng-sub)]">
+                        {lang === "ne" ? cal.bsShortNe : cal.bsShort}
+                      </span>
                     </div>
                     <div className="flex gap-1.5 overflow-x-auto pb-2">
                       {HOROSCOPE_SIGNS.map((h) => (

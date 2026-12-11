@@ -34,6 +34,11 @@ import {
   QUICK_RATES,
   TrendingSearchItem,
 } from "../data/niguroData";
+import {
+  performLiveSearch,
+  LiveSearchPayload as ServiceSearchPayload,
+} from "../services/liveServices";
+import { useLiveNepalCalendar } from "../utils/nepaliCalendar";
 
 type SearchTab = "All" | "News" | "Videos" | "Facts" | "Shopping" | "Nepal";
 
@@ -153,6 +158,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
   onRestoreTrends,
 }) => {
   const t = COPY[lang];
+  const cal = useLiveNepalCalendar();
   const [input, setInput] = useState(activeQuery);
   const [isOpen, setIsOpen] = useState(false);
   const [iconHubOpen, setIconHubOpen] = useState(false);
@@ -196,40 +202,25 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
       return;
     }
 
-    const controller = new AbortController();
+    let cancelled = false;
     setSearchState({ loading: true, data: null, error: null });
 
-    fetch("/api/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: activeQuery.trim(),
-        tab: searchTab,
-        lang,
-      }),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const text = await res.text();
-        let payload;
-        try {
-          payload = JSON.parse(text);
-        } catch {
-          throw new Error("Server gateway timeout or busy response. Please try again.");
-        }
-        if (!res.ok) {
-          throw new Error(payload.error || "Unable to complete live search.");
-        }
-        resultsCacheRef.current.set(cacheKey, payload);
-        setSearchState({ loading: false, data: payload, error: null });
+    performLiveSearch(activeQuery.trim(), searchTab, lang)
+      .then((payload: ServiceSearchPayload) => {
+        if (cancelled) return;
+        const normalizedPayload = payload as LiveSearchPayload;
+        resultsCacheRef.current.set(cacheKey, normalizedPayload);
+        setSearchState({ loading: false, data: normalizedPayload, error: null });
       })
       .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") return;
+        if (cancelled) return;
         const msg = err instanceof Error ? err.message : "Network error while searching.";
         setSearchState({ loading: false, data: null, error: msg });
       });
 
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [activeQuery, searchTab, lang]);
 
   useEffect(() => {
@@ -261,22 +252,11 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
     const cacheKey = `${activeQuery.trim().toLowerCase()}::${searchTab}::${lang}`;
     resultsCacheRef.current.delete(cacheKey);
     setSearchState({ loading: true, data: null, error: null });
-    fetch("/api/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: activeQuery.trim(), tab: searchTab, lang }),
-    })
-      .then(async (res) => {
-        const text = await res.text();
-        let payload;
-        try {
-          payload = JSON.parse(text);
-        } catch {
-          throw new Error("Server gateway timeout or busy response. Please try again.");
-        }
-        if (!res.ok) throw new Error(payload.error || "Unable to complete live search.");
-        resultsCacheRef.current.set(cacheKey, payload);
-        setSearchState({ loading: false, data: payload, error: null });
+    performLiveSearch(activeQuery.trim(), searchTab, lang)
+      .then((payload: ServiceSearchPayload) => {
+        const normalizedPayload = payload as LiveSearchPayload;
+        resultsCacheRef.current.set(cacheKey, normalizedPayload);
+        setSearchState({ loading: false, data: normalizedPayload, error: null });
       })
       .catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : "Network error while searching.";
@@ -442,10 +422,13 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
                       Nepali Patro · Today
                     </div>
                     <div className="text-lg sm:text-xl font-extrabold text-[var(--ng-ink-strong)] mt-0.5">
-                      24 Mangsir, 2083 BS (Thursday)
+                      {lang === "ne" ? `${cal.bsFullNe} (${cal.weekdayNe})` : `${cal.bsFull} (${cal.weekdayEn})`}
                     </div>
                     <div className="text-xs text-[var(--ng-sub)] mt-1">
-                      Dec 10, 2026 · मार्गशीर्ष शुक्लपक्ष प्रतिपदा · World Human Rights Day
+                      {cal.adFormatted} · {lang === "ne" ? cal.tithiLineNe : cal.tithiLineEn} ·{" "}
+                      <span className="font-semibold text-[var(--ng-brand)]">
+                        {lang === "ne" ? cal.specialToday.titleNe : cal.specialToday.title}
+                      </span>
                     </div>
                   </div>
                   <button
@@ -902,7 +885,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
                   <div className="flex items-center justify-between py-1.5 border-b border-[var(--ng-line)]">
                     <span className="text-[var(--ng-sub)]">Patro</span>
                     <span className="font-semibold text-[var(--ng-ink-strong)]">
-                      24 Mangsir, 2083
+                      {lang === "ne" ? cal.bsFullNe : cal.bsFull}
                     </span>
                   </div>
                   <div className="flex items-center justify-between py-1.5 border-b border-[var(--ng-line)]">
@@ -1323,7 +1306,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
         )}
       </form>
 
-      {/* Quick Portal Strip with crisp vertical dividers */}
+      {/* Quick Portal Strip with crisp vertical dividers + Special Today */}
       <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] font-medium text-[var(--ng-ink)]">
         <button
           type="button"
@@ -1331,7 +1314,21 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
           className="inline-flex items-center gap-1.5 hover:text-[var(--ng-brand)] transition-colors cursor-pointer"
         >
           <Calendar className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
-          <span>24 Mangsir, 2083 BS</span>
+          <span>{lang === "ne" ? cal.bsFullNe : cal.bsFull}</span>
+        </button>
+        <span aria-hidden="true" className="h-3.5 w-px bg-[var(--ng-line)]" />
+        <button
+          type="button"
+          onClick={() => onOpenTool("patro")}
+          className="inline-flex items-center gap-1.5 text-[var(--ng-brand)] font-semibold hover:underline transition-colors cursor-pointer"
+          title={lang === "ne" ? cal.specialToday.descriptionNe : cal.specialToday.description}
+        >
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            {lang === "ne"
+              ? `आजको विशेष: ${cal.specialToday.titleNe}`
+              : `Special Today: ${cal.specialToday.title}`}
+          </span>
         </button>
         <span aria-hidden="true" className="h-3.5 w-px bg-[var(--ng-line)]" />
         <button

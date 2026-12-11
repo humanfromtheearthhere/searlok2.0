@@ -1,6 +1,7 @@
 import React from "react";
 import { COPY, LangCode } from "../data/niguroData";
 import { NiguroLogo } from "./NiguroLogo";
+import { useLiveNepalCalendar } from "../utils/nepaliCalendar";
 
 interface FooterProps {
   lang: LangCode;
@@ -24,6 +25,7 @@ const POLICY_LINKS = [
 
 export const Footer: React.FC<FooterProps> = ({ lang, onOpenInfoPage }) => {
   const t = COPY[lang];
+  const cal = useLiveNepalCalendar();
 
   return (
     <footer className="w-full pt-4 pb-20 md:pb-8 text-[var(--ng-sub)] mt-auto">
@@ -111,7 +113,9 @@ export const Footer: React.FC<FooterProps> = ({ lang, onOpenInfoPage }) => {
           <p className="text-xs text-[var(--ng-sub)]">
             &copy; 2026 SearLok. All rights reserved.{" "}
             <span aria-hidden="true">&middot;</span>{" "}
-            <span className="whitespace-nowrap">Mangsir 24, 2083 BS</span>
+            <span className="whitespace-nowrap">
+              {lang === "ne" ? cal.bsFullNe : cal.bsFull}
+            </span>
           </p>
         </div>
 

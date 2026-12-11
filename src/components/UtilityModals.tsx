@@ -11,18 +11,31 @@ import {
   Sparkles,
   Copy,
   User,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
 } from "lucide-react";
 import {
   CITIES_WEATHER,
   CityWeather,
-  MANGSIR_CALENDAR,
   NEPSE_DATA,
   QUICK_RATES,
   SurgingStory,
-  UPCOMING_EVENTS,
   SERVICES_GRID,
 } from "../data/niguroData";
 import { NiguroLogo } from "./NiguroLogo";
+import {
+  useLiveNepalCalendar,
+  buildBsMonthCalendar,
+  bsToAd,
+  getBsMonthLength,
+  getSpecialForDate,
+  getUpcomingNepaliEvents,
+  AD_MONTHS_SHORT,
+  BS_MONTHS_EN,
+  WEEKDAYS_EN,
+} from "../utils/nepaliCalendar";
+import { fetchWeatherForCoords } from "../services/liveServices";
 
 export type ActiveModalType =
   | null
@@ -90,14 +103,28 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onOpenTool,
   onOpenBhotu,
 }) => {
+  const cal = useLiveNepalCalendar();
   const [menuSearch, setMenuSearch] = useState("");
-  const [bsDayInput, setBsDayInput] = useState(24);
+  const [viewBsYear, setViewBsYear] = useState(cal.bs.year);
+  const [viewBsMonth, setViewBsMonth] = useState(cal.bs.month);
+  const [bsDayInput, setBsDayInput] = useState(cal.bs.day);
   const [romanText, setRomanText] = useState("namaste nepal");
   const [copied, setCopied] = useState(false);
   const [nameInput, setNameInput] = useState(signedInUser || "");
   const [locateNote, setLocateNote] = useState("");
+  const [locating, setLocating] = useState(false);
 
   if (!modal) return null;
+
+  const activeMonthMax = getBsMonthLength(viewBsYear, viewBsMonth);
+  const clampedDay = Math.min(activeMonthMax, Math.max(1, bsDayInput));
+  const selectedAd = bsToAd(viewBsYear, viewBsMonth, clampedDay);
+  const selectedSpecial = getSpecialForDate(
+    { year: viewBsYear, month: viewBsMonth, day: clampedDay },
+    selectedAd
+  );
+  const patroGrid = buildBsMonthCalendar(viewBsYear, viewBsMonth, cal.bs);
+  const upcomingEvents = getUpcomingNepaliEvents(new Date(), 5);
 
   const convertedUnicode = romanText
     .split(/\s+/)
@@ -258,14 +285,50 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
             <button
               type="button"
+              disabled={locating}
               onClick={() => {
-                onSelectCity(CITIES_WEATHER[0]);
-                setLocateNote("Set to Kathmandu Valley (27.7172° N, 85.3240° E)");
+                if (!navigator.geolocation) {
+                  onSelectCity(CITIES_WEATHER[0]);
+                  setLocateNote("Geolocation unavailable — set to Kathmandu Valley.");
+                  return;
+                }
+                setLocating(true);
+                setLocateNote("Detecting your coordinates & live weather...");
+                navigator.geolocation.getCurrentPosition(
+                  async (pos) => {
+                    const liveCity = await fetchWeatherForCoords(
+                      pos.coords.latitude,
+                      pos.coords.longitude
+                    );
+                    setLocating(false);
+                    if (liveCity) {
+                      onSelectCity(liveCity);
+                      setLocateNote(
+                        `Live weather updated: ${liveCity.temp}°C · ${liveCity.condition} (${pos.coords.latitude.toFixed(
+                          2
+                        )}°N, ${pos.coords.longitude.toFixed(2)}°E)`
+                      );
+                    } else {
+                      onSelectCity(CITIES_WEATHER[0]);
+                      setLocateNote("Could not fetch live weather — showing Kathmandu.");
+                    }
+                  },
+                  () => {
+                    setLocating(false);
+                    onSelectCity(CITIES_WEATHER[0]);
+                    setLocateNote("Location permission denied — set to Kathmandu Valley.");
+                  },
+                  { timeout: 6000 }
+                );
               }}
-              className="w-full mb-3 py-2.5 px-4 rounded-xl bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mb-3 py-2.5 px-4 rounded-xl bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <MapPin className="w-4 h-4 text-[var(--ng-brand)]" />
-              <span>Use my location</span>
+              {locating ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--ng-brand)]" />
+              ) : (
+                <MapPin className="w-4 h-4 text-[var(--ng-brand)]" />
+              )}
+              <span>{locating ? "Fetching live weather..." : "Use my location"}</span>
             </button>
 
             {locateNote && (
@@ -306,22 +369,91 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
         {modal.type === "patro" && (
           <div className="space-y-4">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[var(--ng-brand)]">
-                  SearLok Patro
+                  SearLok Real-Time Patro · Today: {cal.bsFull} ({cal.adFormatted})
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)]">
-                  Mangsir 2083 BS
+                  {patroGrid.monthName} {viewBsYear} BS
                 </h2>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewBsMonth === 1) {
+                      setViewBsYear((y) => Math.max(2080, y - 1));
+                      setViewBsMonth(12);
+                    } else {
+                      setViewBsMonth((m) => m - 1);
+                    }
+                  }}
+                  aria-label="Previous month"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-ink)] cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewBsYear(cal.bs.year);
+                    setViewBsMonth(cal.bs.month);
+                    setBsDayInput(cal.bs.day);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-[11px] font-bold text-[var(--ng-brand)] cursor-pointer"
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (viewBsMonth === 12) {
+                      setViewBsYear((y) => Math.min(2085, y + 1));
+                      setViewBsMonth(1);
+                    } else {
+                      setViewBsMonth((m) => m + 1);
+                    }
+                  }}
+                  aria-label="Next month"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-ink)] cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close Patro"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer ml-1"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* What is Special Today Banner */}
+            <div className="rounded-xl bg-[var(--ng-brand)]/8 border border-[var(--ng-brand)]/25 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ng-brand)] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {clampedDay === cal.bs.day &&
+                    viewBsMonth === cal.bs.month &&
+                    viewBsYear === cal.bs.year
+                      ? "Special Today"
+                      : `Special on ${clampedDay} ${BS_MONTHS_EN[viewBsMonth - 1]}`}
+                  </span>
+                </span>
+                <span className="text-[11px] font-semibold text-[var(--ng-sub)]">
+                  {WEEKDAYS_EN[selectedAd.weekday]} · {AD_MONTHS_SHORT[selectedAd.month - 1]} {selectedAd.day}, {selectedAd.year}
+                </span>
+              </div>
+              <p className="text-sm font-extrabold text-[var(--ng-ink-strong)] mt-1">
+                {selectedSpecial.title}
+              </p>
+              <p className="text-xs text-[var(--ng-sub)] mt-0.5 leading-snug">
+                {selectedSpecial.description}
+              </p>
             </div>
 
             <div className="grid grid-cols-7 gap-1.5 text-center text-xs bg-[var(--ng-fill)] p-3 rounded-xl tabular-nums">
@@ -335,45 +467,58 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                   {d}
                 </span>
               ))}
-              <span />
-              <span />
-              {MANGSIR_CALENDAR.map((d) => (
-                <button
-                  key={d.day}
-                  type="button"
-                  onClick={() => setBsDayInput(d.day)}
-                  className={`py-1.5 rounded-lg font-bold cursor-pointer ${
-                    d.day === bsDayInput
-                      ? "bg-[var(--ng-brand)] text-white"
-                      : d.holiday
-                      ? "text-[var(--ng-brand)] hover:bg-[var(--ng-card)]"
-                      : "text-[var(--ng-ink-strong)] hover:bg-[var(--ng-card)]"
-                  }`}
-                >
-                  {d.day}
-                </button>
+              {Array.from({ length: patroGrid.startOffset }).map((_, i) => (
+                <span key={`pempty-${i}`} />
               ))}
+              {patroGrid.days.map((d) => {
+                const isSelected = d.day === clampedDay;
+                return (
+                  <button
+                    key={d.day}
+                    type="button"
+                    onClick={() => setBsDayInput(d.day)}
+                    className={`py-1.5 rounded-lg font-bold cursor-pointer relative transition-colors ${
+                      isSelected
+                        ? "bg-[var(--ng-brand)] text-white shadow-xs"
+                        : d.isToday
+                        ? "ring-2 ring-[var(--ng-brand)] text-[var(--ng-brand)] bg-[var(--ng-card)]"
+                        : d.isHoliday
+                        ? "text-[var(--ng-brand)] hover:bg-[var(--ng-card)]"
+                        : "text-[var(--ng-ink-strong)] hover:bg-[var(--ng-card)]"
+                    }`}
+                  >
+                    {d.day}
+                    {d.hasEventBadge && !isSelected && (
+                      <span
+                        className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--ng-brand)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="rounded-xl bg-[var(--ng-fill)] p-3.5 flex items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-bold uppercase text-[var(--ng-sub)]">
-                  BS ⇄ AD Date Converter
+                  BS ⇄ AD Live Date Converter
                 </div>
                 <div className="text-sm font-extrabold text-[var(--ng-ink-strong)] mt-0.5 tabular-nums">
-                  {bsDayInput} Mangsir, 2083 BS = Dec {bsDayInput - 14 > 0 ? bsDayInput - 14 : 16 + bsDayInput},{" "}
-                  {bsDayInput - 14 > 0 ? "2026" : "2026 (Nov)"} AD
+                  {clampedDay} {BS_MONTHS_EN[viewBsMonth - 1]}, {viewBsYear} BS ={" "}
+                  {AD_MONTHS_SHORT[selectedAd.month - 1]} {selectedAd.day}, {selectedAd.year} AD (
+                  {WEEKDAYS_EN[selectedAd.weekday]})
                 </div>
               </div>
               <input
                 type="number"
                 min={1}
-                max={29}
-                value={bsDayInput}
+                max={activeMonthMax}
+                value={clampedDay}
                 onChange={(e) =>
-                  setBsDayInput(Math.min(29, Math.max(1, Number(e.target.value) || 1)))
+                  setBsDayInput(Math.min(activeMonthMax, Math.max(1, Number(e.target.value) || 1)))
                 }
-                aria-label="Mangsir day"
+                aria-label="BS day"
                 className="w-16 h-9 px-2 rounded-lg bg-[var(--ng-card)] text-center text-sm font-bold text-[var(--ng-ink-strong)] tabular-nums"
               />
             </div>
@@ -383,15 +528,18 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                 Upcoming Events &amp; Holidays
               </h3>
               <div className="space-y-2">
-                {UPCOMING_EVENTS.map((ev) => (
+                {upcomingEvents.map((ev) => (
                   <div
-                    key={ev.day}
-                    className="flex items-center justify-between rounded-xl bg-[var(--ng-fill)]/70 px-3 py-2 text-xs"
+                    key={`${ev.day}-${ev.month}`}
+                    className="flex items-center justify-between rounded-xl bg-[var(--ng-fill)]/70 px-3 py-2 text-xs gap-2"
                   >
-                    <span className="font-bold text-[var(--ng-ink-strong)]">
+                    <span className="font-bold text-[var(--ng-ink-strong)] truncate">
+                      <span className="text-[var(--ng-brand)] mr-1.5">{ev.when}:</span>
                       {ev.day} {ev.month} · {ev.title}
                     </span>
-                    <span className="text-[var(--ng-sub)]">{ev.weekday}</span>
+                    <span className="text-[var(--ng-sub)] shrink-0">
+                      {ev.weekday} ({ev.adLabel})
+                    </span>
                   </div>
                 ))}
               </div>
@@ -486,7 +634,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs font-semibold text-[var(--ng-brand)]">
-                  24 Mangsir, 2083 BS
+                  {cal.bsFull}
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)]">
                   Today’s Nepal Rates &amp; NRB Forex

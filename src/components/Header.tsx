@@ -22,6 +22,7 @@ import {
   COPY,
   TrendingSearchItem,
 } from "../data/niguroData";
+import { motion, LayoutGroup } from "motion/react";
 
 interface HeaderProps {
   space: SpaceMode;
@@ -77,6 +78,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [draft, setDraft] = useState(searchQuery);
   const [typingOpen, setTypingOpen] = useState(false);
   const [iconHubOpen, setIconHubOpen] = useState(false);
+  const [lensShiftTick, setLensShiftTick] = useState(0);
+  const [langLensTick, setLangLensTick] = useState(0);
   const wrapRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -439,58 +442,99 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         <div className="flex items-center gap-2 shrink-0">
-          {/* Transparent Glass Discover / Search / Translate Control */}
-          <div
-            role="group"
-            aria-label="Space and language switcher"
-            className="inline-flex items-center p-1 rounded-full bg-[var(--ng-card)]/45 dark:bg-black/25 backdrop-blur-md border border-[var(--ng-line)]/75 shadow-xs gap-0.5"
-          >
-            <div className="hidden md:inline-flex items-center gap-0.5">
-              {(
-                [
-                  { id: "discover", label: t.discover, Icon: Compass },
-                  { id: "search", label: t.search, Icon: Search },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const active = space === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onChangeSpace(id)}
-                    aria-pressed={active}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                      active
-                        ? "bg-white/55 dark:bg-white/12 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-[0_2px_10px_rgba(225,10,23,0.08)]"
-                        : "text-[var(--ng-ink)] hover:bg-white/35 dark:hover:bg-white/10"
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggleLang}
-              aria-pressed={lang === "ne"}
-              title={lang === "en" ? "नेपालीमा अनुवाद गर्नुहोस्" : "Switch to English"}
-              aria-label={lang === "en" ? "Translate to Nepali" : "Switch to English"}
-              className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                lang === "ne"
-                  ? "bg-white/55 dark:bg-white/12 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-[0_2px_10px_rgba(225,10,23,0.08)]"
-                  : "text-[var(--ng-ink-strong)] hover:bg-white/35 dark:hover:bg-white/10"
-              }`}
+          {/* Transparent Glass Discover / Search / Translate Control with Optical Magnifying Lens */}
+          <LayoutGroup id="header-glass-lens">
+            <div
+              role="group"
+              aria-label="Space and language switcher"
+              className="relative inline-flex items-center p-1 rounded-full bg-[var(--ng-card)]/45 dark:bg-black/25 backdrop-blur-md border border-[var(--ng-line)]/75 shadow-xs gap-0.5"
             >
-              <Languages className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">
-                {lang === "en" ? "Translate" : "नेपाली"}
-              </span>
-              <span className="lg:hidden">{lang === "en" ? "ने" : "EN"}</span>
-            </button>
-          </div>
+              <div className="hidden md:inline-flex items-center gap-0.5">
+                {(
+                  [
+                    { id: "discover", label: t.discover, Icon: Compass },
+                    { id: "search", label: t.search, Icon: Search },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = space === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        if (space !== id) setLensShiftTick((n) => n + 1);
+                        onChangeSpace(id);
+                      }}
+                      aria-pressed={active}
+                      className={`relative inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap shrink-0 transition-transform duration-200 cursor-pointer hover:scale-[1.06] active:scale-[0.97] ${
+                        active
+                          ? "text-[var(--ng-brand)]"
+                          : "text-[var(--ng-ink)] hover:bg-white/30 dark:hover:bg-white/10"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          key={`lens-${id}-${lensShiftTick}`}
+                          layoutId="header-magnifier-lens"
+                          transition={{
+                            type: "spring",
+                            stiffness: 430,
+                            damping: 26,
+                            mass: 0.75,
+                          }}
+                          className="absolute inset-0 rounded-full ng-magnifier-lens ng-lens-shift-pop pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        className={`relative z-10 inline-flex items-center gap-1.5 transition-transform duration-300 ${
+                          active ? "scale-[1.09] font-extrabold" : "scale-100"
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{label}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLangLensTick((n) => n + 1);
+                  onToggleLang();
+                }}
+                aria-pressed={lang === "ne"}
+                title={lang === "en" ? "नेपालीमा अनुवाद गर्नुहोस्" : "Switch to English"}
+                aria-label={lang === "en" ? "Translate to Nepali" : "Switch to English"}
+                className={`relative w-8 h-8 rounded-full grid place-items-center shrink-0 transition-transform duration-200 cursor-pointer hover:scale-[1.09] active:scale-[0.96] ${
+                  lang === "ne"
+                    ? "text-[var(--ng-brand)]"
+                    : "text-[var(--ng-ink-strong)] hover:bg-white/30 dark:hover:bg-white/10"
+                }`}
+              >
+                {(lang === "ne" || langLensTick > 0) && (
+                  <motion.span
+                    key={`lang-lens-${langLensTick}`}
+                    initial={{ scale: 0.85, opacity: lang === "ne" ? 1 : 0.9 }}
+                    animate={{
+                      scale: lang === "ne" ? 1.06 : 1,
+                      opacity: lang === "ne" ? 1 : 0,
+                    }}
+                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                    className="absolute inset-0 rounded-full ng-magnifier-lens pointer-events-none"
+                    aria-hidden="true"
+                  />
+                )}
+                <Languages
+                  className={`relative z-10 w-4 h-4 transition-transform duration-300 ${
+                    lang === "ne" ? "scale-[1.14]" : "scale-100"
+                  }`}
+                />
+              </button>
+            </div>
+          </LayoutGroup>
 
           <button
             type="button"

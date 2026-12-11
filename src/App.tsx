@@ -18,6 +18,9 @@ import {
   TrendingSearchItem,
 } from "./data/niguroData";
 import { Compass, Search, Languages } from "lucide-react";
+import { motion, LayoutGroup } from "motion/react";
+
+import { fetchLiveTrendingResilient } from "./services/liveServices";
 
 const DEFAULT_SECTIONS: Record<string, boolean> = {
   today: true,
@@ -38,6 +41,9 @@ export default function App() {
       return false;
     }
   });
+  const [themeRolling, setThemeRolling] = useState(false);
+  const [mobLensTick, setMobLensTick] = useState(0);
+  const [mobLangTick, setMobLangTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
@@ -58,9 +64,7 @@ export default function App() {
   const fetchLiveTrending = useCallback(async (force = false) => {
     setTrendsLoading(true);
     try {
-      const res = await fetch(`/api/trending${force ? "?refresh=1" : ""}`);
-      if (!res.ok) return;
-      const json = await res.json();
+      const json = await fetchLiveTrendingResilient(force);
       if (Array.isArray(json.nepal) && json.nepal.length > 0) {
         setNepalTrends(json.nepal);
       }
@@ -112,6 +116,20 @@ export default function App() {
       localStorage.setItem("ng_dark", darkMode ? "1" : "0");
     } catch {}
   }, [darkMode]);
+
+  const handleToggleDark = () => {
+    const applyToggle = () => setDarkMode((d) => !d);
+    const docAny = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+    if (typeof docAny.startViewTransition === "function") {
+      docAny.startViewTransition(applyToggle);
+      return;
+    }
+    setThemeRolling(true);
+    applyToggle();
+    window.setTimeout(() => setThemeRolling(false), 620);
+  };
 
   const handleSearchSubmit = (q: string) => {
     const clean = q.trim();
@@ -236,7 +254,11 @@ export default function App() {
   const t = COPY[lang];
 
   return (
-    <div className="min-h-dvh flex flex-col pt-[56px] bg-[var(--ng-canvas)] text-[var(--ng-ink)] transition-colors duration-200">
+    <div
+      className={`min-h-dvh flex flex-col pt-[56px] bg-[var(--ng-canvas)] text-[var(--ng-ink)] transition-colors duration-200 ${
+        themeRolling ? "ng-theme-rolling" : ""
+      }`}
+    >
       <Header
         space={space}
         hasActiveSearch={Boolean(searchQuery)}
@@ -247,7 +269,7 @@ export default function App() {
         lang={lang}
         onToggleLang={() => setLang((l) => (l === "en" ? "ne" : "en"))}
         darkMode={darkMode}
-        onToggleDark={() => setDarkMode((d) => !d)}
+        onToggleDark={handleToggleDark}
         onOpenMenu={() => setActiveModal({ type: "menu" })}
         onOpenAuth={() => setActiveModal({ type: "auth" })}
         onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
@@ -310,47 +332,93 @@ export default function App() {
         onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
       />
 
-      {/* Mobile Bottom Transparent Glass Nav Bar */}
-      <nav
-        aria-label="Mobile spaces"
-        className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ng-card)]/50 backdrop-blur-md border border-[var(--ng-line)]/80 shadow-lg"
-      >
-        {(
-          [
-            { id: "discover", label: t.discover, Icon: Compass },
-            { id: "search", label: t.search, Icon: Search },
-          ] as const
-        ).map(({ id, label, Icon }) => {
-          const active = space === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSpace(id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
-                active
-                  ? "bg-white/55 dark:bg-white/15 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-xs"
-                  : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setLang((l) => (l === "en" ? "ne" : "en"))}
-          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
-            lang === "ne"
-              ? "bg-white/55 dark:bg-white/15 backdrop-blur-md text-[var(--ng-brand)] ring-1 ring-[var(--ng-brand)]/35 shadow-xs"
-              : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
-          }`}
+      {/* Mobile Bottom Transparent Glass Nav Bar with Optical Magnifying Lens */}
+      <LayoutGroup id="mobile-glass-lens">
+        <nav
+          aria-label="Mobile spaces"
+          className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ng-card)]/50 backdrop-blur-md border border-[var(--ng-line)]/80 shadow-lg"
         >
-          <Languages className="w-3.5 h-3.5" />
-          <span>{lang === "en" ? "ने" : "EN"}</span>
-        </button>
-      </nav>
+          {(
+            [
+              { id: "discover", label: t.discover, Icon: Compass },
+              { id: "search", label: t.search, Icon: Search },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = space === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  if (space !== id) setMobLensTick((n) => n + 1);
+                  setSpace(id);
+                }}
+                className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-transform duration-200 hover:scale-[1.06] active:scale-[0.97] ${
+                  active
+                    ? "text-[var(--ng-brand)]"
+                    : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    key={`mob-lens-${id}-${mobLensTick}`}
+                    layoutId="mobile-magnifier-lens"
+                    transition={{
+                      type: "spring",
+                      stiffness: 430,
+                      damping: 26,
+                      mass: 0.75,
+                    }}
+                    className="absolute inset-0 rounded-full ng-magnifier-lens ng-lens-shift-pop pointer-events-none"
+                    aria-hidden="true"
+                  />
+                )}
+                <span
+                  className={`relative z-10 inline-flex items-center gap-1.5 transition-transform duration-300 ${
+                    active ? "scale-[1.09] font-extrabold" : "scale-100"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setMobLangTick((n) => n + 1);
+              setLang((l) => (l === "en" ? "ne" : "en"));
+            }}
+            aria-label={lang === "en" ? "Translate to Nepali" : "Switch to English"}
+            title={lang === "en" ? "नेपालीमा अनुवाद गर्नुहोस्" : "Switch to English"}
+            className={`relative w-8 h-8 rounded-full grid place-items-center cursor-pointer transition-transform duration-200 hover:scale-[1.09] active:scale-[0.96] ${
+              lang === "ne"
+                ? "text-[var(--ng-brand)]"
+                : "text-[var(--ng-sub)] hover:bg-white/30 dark:hover:bg-white/10"
+            }`}
+          >
+            {(lang === "ne" || mobLangTick > 0) && (
+              <motion.span
+                key={`mob-lang-lens-${mobLangTick}`}
+                initial={{ scale: 0.85, opacity: lang === "ne" ? 1 : 0.9 }}
+                animate={{
+                  scale: lang === "ne" ? 1.06 : 1,
+                  opacity: lang === "ne" ? 1 : 0,
+                }}
+                transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                className="absolute inset-0 rounded-full ng-magnifier-lens pointer-events-none"
+                aria-hidden="true"
+              />
+            )}
+            <Languages
+              className={`relative z-10 w-3.5 h-3.5 transition-transform duration-300 ${
+                lang === "ne" ? "scale-[1.14]" : "scale-100"
+              }`}
+            />
+          </button>
+        </nav>
+      </LayoutGroup>
 
       <BhotuModal
         open={bhotuState.open}

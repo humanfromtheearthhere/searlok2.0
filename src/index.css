@@ -235,3 +235,135 @@ body {
     animation: none !important;
   }
 }
+
+/* Smooth paper-roll screen transition for theme switching */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.58s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  animation-name: ng-paper-roll-out;
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  animation-name: ng-paper-roll-in;
+  z-index: 2;
+}
+
+@keyframes ng-paper-roll-out {
+  from {
+    opacity: 1;
+    transform: perspective(1200px) rotateX(0deg) scale(1);
+  }
+  to {
+    opacity: 0.72;
+    transform: perspective(1200px) rotateX(6deg) scale(0.985);
+  }
+}
+
+@keyframes ng-paper-roll-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-10px);
+  }
+  to {
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes ng-theme-roll-fallback {
+  0% {
+    clip-path: inset(0 0 92% 0);
+    opacity: 0.65;
+  }
+  100% {
+    clip-path: inset(0 0 0% 0);
+    opacity: 1;
+  }
+}
+
+.ng-theme-rolling {
+  animation: ng-theme-roll-fallback 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Optical magnifying glass lens effect for Discover / Search / Translate switcher */
+.ng-magnifier-lens {
+  background: radial-gradient(
+    120% 110% at 32% 20%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.56) 52%,
+    rgba(255, 245, 246, 0.34) 100%
+  );
+  backdrop-filter: blur(12px) saturate(175%) contrast(1.06) brightness(1.06);
+  -webkit-backdrop-filter: blur(12px) saturate(175%) contrast(1.06) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 5px rgba(225, 10, 23, 0.12),
+    0 6px 18px rgba(225, 10, 23, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.dark .ng-magnifier-lens {
+  background: radial-gradient(
+    120% 110% at 32% 20%,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.12) 55%,
+    rgba(239, 35, 48, 0.12) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -2px 5px rgba(239, 35, 48, 0.2),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.ng-magnifier-lens::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.72) 50%,
+    transparent 65%
+  );
+  transform: translateX(-75%) rotate(8deg);
+  animation: ng-lens-sheen 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes ng-lens-sheen {
+  0% {
+    transform: translateX(-75%) rotate(8deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(85%) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ng-lens-pop {
+  0% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+.ng-lens-shift-pop {
+  animation: ng-lens-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+

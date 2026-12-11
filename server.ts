@@ -11,19 +11,89 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
 
-const SEARLOK_SYSTEM_PROMPT = `You are PUNTE (पुन्टे), the friendly Nepali and English AI assistant built into SearLok (searlok.com) — Nepal's search engine and internet portal.
-Today's date is December 10, 2026 (24 Mangsir, 2083 BS, Thursday / Bihibar, Nepal Sambat 1147).
+function getServerNepalSnapshot() {
+  const now = new Date();
+  let adYear = 2026;
+  let adMonth = 12;
+  let adDay = 11;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kathmandu",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    adYear = Number(parts.find((p) => p.type === "year")?.value || 2026);
+    adMonth = Number(parts.find((p) => p.type === "month")?.value || 12);
+    adDay = Number(parts.find((p) => p.type === "day")?.value || 11);
+  } catch {}
+
+  const monthNames = [
+    "Baishakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
+    "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra",
+  ];
+  const monthDays2083 = [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30];
+  const anchorUtc = Date.UTC(2026, 11, 10);
+  const currUtc = Date.UTC(adYear, adMonth - 1, adDay);
+  let diff = Math.round((currUtc - anchorUtc) / 86_400_000);
+  let bsY = 2083;
+  let bsM = 8;
+  let bsD = 24;
+  while (diff > 0) {
+    const len = monthDays2083[bsM - 1] ?? 30;
+    if (bsD + diff <= len) {
+      bsD += diff;
+      diff = 0;
+    } else {
+      diff -= len - bsD + 1;
+      bsD = 1;
+      bsM++;
+      if (bsM > 12) { bsM = 1; bsY++; }
+    }
+  }
+  while (diff < 0) {
+    if (-diff < bsD) {
+      bsD += diff;
+      diff = 0;
+    } else {
+      diff += bsD;
+      bsM--;
+      if (bsM < 1) { bsM = 12; bsY--; }
+      bsD = monthDays2083[bsM - 1] ?? 30;
+    }
+  }
+  const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const wd = weekdays[new Date(currUtc).getUTCDay()];
+  const adStr = `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][adMonth - 1]} ${adDay}, ${adYear}`;
+  const bsStr = `${bsD} ${monthNames[bsM - 1]}, ${bsY} BS`;
+  const special =
+    adMonth === 12 && adDay === 11
+      ? "International Mountain Day"
+      : adMonth === 12 && adDay === 10
+      ? "World Human Rights Day"
+      : bsM === 8 && bsD === 28
+      ? "Bibah Panchami"
+      : `${bsStr} (${wd})`;
+  return { adStr, bsStr, wd, special };
+}
+
+function getSearlokSystemPrompt(): string {
+  const snap = getServerNepalSnapshot();
+  return `You are PUNTE (पुन्टे), the friendly Nepali and English AI assistant built into SearLok (searlok.com) — Nepal's search engine and internet portal.
+Today's exact date in Nepal is ${snap.adStr} (${snap.bsStr}, ${snap.wd}, Nepal Sambat 1147).
+What is special today: ${snap.special}.
 Portal snapshot:
 - Kathmandu Weather: 14°C, Foggy (Feels 13°C, 67% humidity, Sunrise 6:43 AM, Sunset 5:09 PM).
 - NEPSE Index: 2,601.35 (+0.42 / +0.01%), Turnover Rs 3.65 Arab.
 - Daily Rates: Petrol Rs 200.00/L, Diesel Rs 200.00/L, LPG Rs 2,060.00/cylinder, Gold Hallmark Rs 255,700/tola.
 
 Guidelines:
-- Respond warmly to greetings like Namaste, Hello, or casual conversation as well as any questions about SearLok features (Patro, Weather, NEPSE, News, Search) or general knowledge.
+- Respond warmly to greetings like Namaste, Hello, Hi, or casual conversation as well as any questions about SearLok features (Patro, Weather, NEPSE, News, Search) or general knowledge.
 - Always use live web search results when answering factual, current-events, sports, prices, people, or general knowledge queries.
 - Be concise, warm, accurate, and helpful.
 - Respond in the language the user asks in (English, Devanagari Nepali, or Romanized Nepali).
 - Use clear formatting with bullet points when summarizing facts or numbers.`;
+}
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -155,11 +225,18 @@ async function fetchWithTimeout(
 }
 
 const NEWSDATA_API_KEY =
-  process.env.NEWSDATA_API_KEY || "pub_b46235d7db8c44b79138eee4a2f014f1";
+  (process.env.NEWSDATA_API_KEY || "").replace(/\s+/g, "") &&
+  !(process.env.NEWSDATA_API_KEY || "").trim().startsWith("MY_")
+    ? (process.env.NEWSDATA_API_KEY || "").replace(/\s+/g, "")
+    : "pub_b46235d7db8c44b79138eee4a2f014f1";
 const LLAMA_AI_API_URL =
-  process.env.LLAMA_AI_API_URL || "https://free-ai-api.aaryan-ai.workers.dev/v1/chat/completions";
+  (process.env.LLAMA_AI_API_URL || "").replace(/\s+/g, "").startsWith("http")
+    ? (process.env.LLAMA_AI_API_URL || "").replace(/\s+/g, "")
+    : "https://free-ai-api.aaryan-ai.workers.dev/v1/chat/completions";
 const LLAMA_AI_API_KEY =
-  process.env.LLAMA_AI_API_KEY || "sk-cf-4be8a04569594309e295ccd00142eb0a8166b853a307b8a8";
+  (process.env.LLAMA_AI_API_KEY || "").replace(/\s+/g, "").startsWith("sk-")
+    ? (process.env.LLAMA_AI_API_KEY || "").replace(/\s+/g, "")
+    : "sk-cf-4be8a04569594309e295ccd00142eb0a8166b853a307b8a8";
 
 interface NewsDataCacheEntry {
   items: ParsedStoryItem[];
@@ -240,49 +317,56 @@ async function fetchNewsDataNepal(query = "", force = false): Promise<ParsedStor
 }
 
 async function callLlamaAI(prompt: string, lang: "en" | "ne"): Promise<string | null> {
-  try {
-    const langDirective =
-      lang === "ne"
-        ? "Please reply in natural, respectful Nepali (Devanagari script) unless English is explicitly asked."
-        : "Please reply in clear, professional English. You may mention relevant Nepali context warmly.";
+  const langDirective =
+    lang === "ne"
+      ? "Please reply in natural, respectful Nepali (Devanagari script) unless English is explicitly asked."
+      : "Please reply in clear, professional English. You may mention relevant Nepali context warmly.";
 
+  const payload = JSON.stringify({
+    model: "llama-3.3-70b",
+    messages: [
+      {
+        role: "system",
+        content: `${getSearlokSystemPrompt()}\n${langDirective}`,
+      },
+      {
+        role: "user",
+        content: prompt,
+      },
+    ],
+  });
+
+  for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9500);
-    let res: Response;
+    const timer = setTimeout(() => controller.abort(), 11000);
     try {
-      res = await fetch(LLAMA_AI_API_URL, {
+      const res = await fetch(LLAMA_AI_API_URL, {
         method: "POST",
         signal: controller.signal,
         headers: {
-          "Authorization": `Bearer ${LLAMA_AI_API_KEY}`,
+          Authorization: `Bearer ${LLAMA_AI_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model: "llama-3.3-70b",
-          messages: [
-            {
-              role: "system",
-              content: `${SEARLOK_SYSTEM_PROMPT}\n${langDirective}`,
-            },
-            {
-              role: "user",
-              content: prompt,
-            },
-          ],
-        }),
+        body: payload,
       });
+
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        console.warn(`[Llama AI HTTP ${res.status}]`, errBody.slice(0, 180));
+        if (attempt === 0) continue;
+        return null;
+      }
+
+      const data = await res.json();
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (reply) return reply;
+    } catch (err) {
+      console.warn(`[Llama AI error attempt ${attempt + 1}]`, err);
     } finally {
       clearTimeout(timer);
     }
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const reply = data?.choices?.[0]?.message?.content?.trim();
-    return reply || null;
-  } catch (err) {
-    console.warn("[Llama AI error]", err);
-    return null;
   }
+  return null;
 }
 
 async function fetchGoogleNews(
@@ -728,25 +812,12 @@ async function startServer() {
     const lang = req.body?.lang === "ne" ? "ne" : "en";
 
     if (!query) {
+      const snap = getServerNepalSnapshot();
       res.json({
         answer: lang === "ne"
-          ? "नमस्ते! म SearLok (searlok.com) को पुन्टे (PUNTE) हुँ। आज म तपाईलाई कसरी सहयोग गर्न सक्छु?"
-          : "Namaste! I'm PUNTE (पुन्टे) on SearLok. How can I help you today?",
+          ? `नमस्ते! म SearLok (searlok.com) को पुन्टे (PUNTE) हुँ। आज ${snap.bsStr} हो — म तपाईलाई कसरी सहयोग गर्न सक्छु?`
+          : `Namaste! I'm PUNTE (पुन्टे) on SearLok. Today is ${snap.bsStr} (${snap.special}). How can I help you today?`,
         sources: [],
-        model: "punte-instant"
-      });
-      return;
-    }
-
-    const lowerQ = query.toLowerCase();
-    if (/^(hi|hello|namaste|hey|sup|good morning|good evening|नमस्ते)\b/.test(lowerQ)) {
-      res.json({
-        answer: lang === "ne"
-          ? "नमस्ते! म SearLok (searlok.com) को पुन्टे (PUNTE) हुँ। आज म तपाईलाई Patro, मौसम, NEPSE, समाचार वा अन्य कुनै पनि विषयमा कसरी सहयोग गर्न सक्छु?"
-          : "Namaste! I am PUNTE (पुन्टे) on SearLok. How can I help you today with Patro, weather, NEPSE, live news, or general web search?",
-        sources: [
-          { title: "SearLok Nepal Portal", url: "https://searlok.com", domain: "searlok.com" }
-        ],
         model: "punte-instant"
       });
       return;
@@ -754,10 +825,16 @@ async function startServer() {
 
     // 1. Primary AI Engine: Llama-3.3-70b custom API requested by user
     try {
+      const isGreetingOrDateOnly =
+        /^(hi|hello|hey|namaste|namaskar|sanchai|k chha|नमस्ते|के छ)\b/i.test(query) ||
+        /\b(today'?s?\s*date|special\s*today|patro|tithi)\b/i.test(query);
+
       const [llamaReply, wiki, news] = await Promise.all([
         callLlamaAI(query, lang),
-        fetchWikipedia(query),
-        fetchNewsDataNepal(query),
+        isGreetingOrDateOnly
+          ? Promise.resolve({ results: [] } as Awaited<ReturnType<typeof fetchWikipedia>>)
+          : fetchWikipedia(query),
+        isGreetingOrDateOnly ? Promise.resolve([] as ParsedStoryItem[]) : fetchNewsDataNepal(query),
       ]);
 
       if (llamaReply) {
@@ -796,7 +873,7 @@ async function startServer() {
           model: "gemini-4-hydrogen",
           contents: query,
           config: {
-            systemInstruction: SEARLOK_SYSTEM_PROMPT + langHint,
+            systemInstruction: getSearlokSystemPrompt() + langHint,
             tools: [{ googleSearch: {} }],
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           },
@@ -856,10 +933,11 @@ async function startServer() {
         );
       }
 
+      const snap = getServerNepalSnapshot();
       const answerText =
         parts.length > 0
           ? parts.join("\n\n")
-          : `Namaste! Regarding "${query}" on SearLok: Today is 24 Mangsir, 2083 BS in Nepal. Kathmandu weather is 14°C (Foggy), NEPSE index stands at 2,601.35 (+0.01%), and gold hallmark is Rs 255,700/tola. Feel free to explore live news, sports updates, or search any topic!`;
+          : `Namaste! Regarding "${query}" on SearLok: Today is ${snap.bsStr} (${snap.wd}, ${snap.adStr}) — ${snap.special}. Kathmandu weather is 14°C (Foggy), NEPSE index stands at 2,601.35 (+0.01%), and gold hallmark is Rs 255,700/tola. Feel free to explore live news, sports updates, or search any topic!`;
 
       const sources = [
         ...(wiki.summaryUrl
@@ -879,9 +957,10 @@ async function startServer() {
         model: "live-web-fallback",
       });
     } catch (err: unknown) {
+      const snap = getServerNepalSnapshot();
       console.error("[Punte AI emergency fallback error]", err);
       res.json({
-        answer: `Namaste! Here is SearLok's current snapshot for "${query}": Today is 24 Mangsir, 2083 BS (Thursday). Kathmandu weather is 14°C, NEPSE index 2,601.35. Ask me about live Nepal news, cricket, cinema, horoscope, or rates anytime!`,
+        answer: `Namaste! Here is SearLok's current snapshot for "${query}": Today is ${snap.bsStr} (${snap.wd}, ${snap.adStr}) — ${snap.special}. Kathmandu weather is 14°C, NEPSE index 2,601.35. Ask me about live Nepal news, cricket, cinema, horoscope, or rates anytime!`,
         sources: [{ title: "SearLok Portal", url: "https://searlok.com", domain: "searlok.com" }],
         model: "emergency-fallback",
       });
@@ -1182,11 +1261,12 @@ async function startServer() {
         webSearchQueries: [newsQuery],
       });
     } catch (err: unknown) {
+      const snap = getServerNepalSnapshot();
       console.error("[SearLok Search Fallback]", err);
       res.json({
         query,
         tab,
-        directAnswer: `SearLok live results for "${query}": Today is 24 Mangsir, 2083 BS in Nepal. Kathmandu weather is 14°C (Foggy), NEPSE index is 2,601.35, and gold hallmark is Rs 255,700/tola.`,
+        directAnswer: `SearLok live results for "${query}": Today is ${snap.bsStr} (${snap.adStr}) — ${snap.special}. Kathmandu weather is 14°C (Foggy), NEPSE index is 2,601.35, and gold hallmark is Rs 255,700/tola.`,
         knowledgePanel: {
           title: query,
           subtitle: "SearLok Nepal Portal",
