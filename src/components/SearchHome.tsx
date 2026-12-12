@@ -397,7 +397,9 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
       .then((payload: ServiceSearchPayload) => {
         if (cancelled) return;
         const normalizedPayload = payload as LiveSearchPayload;
-        resultsCacheRef.current.set(cacheKey, normalizedPayload);
+        if (normalizedPayload.webResults.length > 0) {
+          resultsCacheRef.current.set(cacheKey, normalizedPayload);
+        }
         setSearchState({ loading: false, data: normalizedPayload, error: null });
       })
       .catch((err: unknown) => {

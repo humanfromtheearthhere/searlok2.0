@@ -182,13 +182,22 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
           </div>
         </div>
 
-        <div
-          className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 relative bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage: `linear-gradient(to bottom, rgba(255,255,255,0.92), rgba(255,255,255,0.95)), url('/assets/aistudio/image_ad836e78_cba68d56.jpg')`,
-          }}
-        >
-          <div className={expanded ? "max-w-3xl mx-auto space-y-3" : "space-y-3"}>
+        <div className="relative flex-1 overflow-hidden bg-white dark:bg-[var(--ng-canvas)]">
+          <video
+            src="/assets/aistudio/dot-shape-animated-animation-gif-download-15693830_5d16958d.mp4"
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none opacity-65 dark:invert dark:opacity-25"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-white/45 dark:bg-[var(--ng-canvas)]/55 pointer-events-none"
+          />
+          <div className="relative z-10 h-full overflow-y-auto p-4 sm:p-5 space-y-3">
+            <div className={expanded ? "max-w-3xl mx-auto space-y-3" : "space-y-3"}>
             {messages.map((m, idx) => (
               <div
                 key={idx}
@@ -259,7 +268,8 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
               </div>
             )}
 
-            <div ref={bottomRef} />
+              <div ref={bottomRef} />
+            </div>
           </div>
         </div>
 

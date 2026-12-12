@@ -799,10 +799,12 @@ async function fetchYouTubeVideos(query: string, limit = 16): Promise<ParsedWebI
   const allowCjk = hasCjk(query);
   try {
     const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=NP`;
-    const res = await fetchWithTimeout(url, 5000, BROWSER_UA_HEADERS);
+    const res = await fetchWithTimeout(url, 7000, BROWSER_UA_HEADERS);
     if (!res.ok) return [];
     const html = await res.text();
-    const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+    const m =
+      html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/) ||
+      html.match(/window\["ytInitialData"\] = (\{[\s\S]*?\});/);
     if (!m?.[1]) return [];
     const ytJson = JSON.parse(m[1]);
     const sections =
@@ -815,9 +817,13 @@ async function fetchYouTubeVideos(query: string, limit = 16): Promise<ParsedWebI
     for (const sec of sections) {
       const items = sec?.itemSectionRenderer?.contents || [];
       for (const it of items) {
-        const v = it?.videoRenderer;
+        const v = it?.videoRenderer || it?.gridVideoRenderer;
         if (!v?.videoId || seenIds.has(v.videoId)) continue;
-        const title = String(v.title?.runs?.map((r: { text?: string }) => r.text || "").join("") || "").trim();
+        const title = String(
+          v.title?.runs?.map((r: { text?: string }) => r.text || "").join("") ||
+            v.title?.simpleText ||
+            ""
+        ).trim();
         if (!title) continue;
         const channel = String(v.ownerText?.runs?.[0]?.text || "YouTube").trim();
         if (!allowCjk && (hasCjk(title) || hasCjk(channel))) continue;
@@ -858,6 +864,67 @@ async function fetchYouTubeVideos(query: string, limit = 16): Promise<ParsedWebI
       }
     }
     return videos;
+  } catch {
+    return [];
+  }
+}
+
+function formatDurationSecs(sec?: number): string | undefined {
+  if (typeof sec !== "number" || Number.isNaN(sec) || sec <= 0) return undefined;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function formatCompactViews(n?: number): string | undefined {
+  if (typeof n !== "number" || Number.isNaN(n) || n <= 0) return undefined;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
+  return String(n);
+}
+
+async function fetchDailymotionVideos(query: string, limit = 10): Promise<ParsedWebItem[]> {
+  const allowCjk = hasCjk(query);
+  try {
+    const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
+      query
+    )}&fields=id,title,thumbnail_360_url,url,duration,views_total,owner.screenname&limit=${limit}`;
+    const res = await fetchWithTimeout(url, 4500);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list = Array.isArray(json?.list) ? json.list : [];
+    const out: ParsedWebItem[] = [];
+
+    for (const item of list) {
+      const title = String(item?.title || "").trim();
+      const videoUrl = String(item?.url || "").trim();
+      if (!title || !videoUrl) continue;
+      const channel = String(item?.["owner.screenname"] || "Dailymotion").trim();
+      if (!allowCjk && (hasCjk(title) || hasCjk(channel))) continue;
+
+      const duration = formatDurationSecs(Number(item?.duration));
+      const views = formatCompactViews(Number(item?.views_total));
+      const thumb = typeof item?.thumbnail_360_url === "string" ? item.thumbnail_360_url : undefined;
+
+      out.push({
+        title,
+        url: videoUrl,
+        displayUrl: "dailymotion.com",
+        source: channel,
+        sourceDomain: "dailymotion.com",
+        snippet: `Watch "${title}" by ${channel}${views ? ` · ${views} views` : ""}${duration ? ` (${duration})` : ""}.`,
+        date: "Video",
+        category: "Videos",
+        verified: true,
+        image: thumb,
+        duration,
+        views,
+        channel,
+      });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -1474,7 +1541,38 @@ async function startServer() {
 
       // Strict per-tab data fetching so each tab ONLY shows its dedicated media/content type!
       if (tab === "Videos") {
-        const videos = await fetchYouTubeVideos(query, 18);
+        const [ytVideos, dmVideos] = await Promise.all([
+          fetchYouTubeVideos(query, 16),
+          fetchDailymotionVideos(query, 10),
+        ]);
+        let videos: ParsedWebItem[] = [...ytVideos];
+        const seenVidUrls = new Set(videos.map((v) => v.url));
+        for (const dm of dmVideos) {
+          if (!seenVidUrls.has(dm.url)) {
+            seenVidUrls.add(dm.url);
+            videos.push(dm);
+          }
+          if (videos.length >= 20) break;
+        }
+
+        // If Dailymotion returned 0 and none of YouTube's titles/channels match any query token, treat as no videos available
+        if (dmVideos.length === 0 && videos.length > 0) {
+          const tokens: string[] = String(query)
+            .toLowerCase()
+            .split(/\s+/)
+            .map((t: string) => t.replace(/[^a-z0-9\u0900-\u097F]/gi, ""))
+            .filter((t: string) => t.length >= 3);
+          if (tokens.length > 0) {
+            const hasMatch = videos.some((v) => {
+              const hay = `${v.title} ${v.channel || ""} ${v.snippet}`.toLowerCase();
+              return tokens.some((tok: string) => hay.includes(tok));
+            });
+            if (!hasMatch) {
+              videos = [];
+            }
+          }
+        }
+
         const groundedSources = videos.slice(0, 8).map((r) => ({
           title: r.title,
           url: r.url,
@@ -1494,7 +1592,7 @@ async function startServer() {
           mapLocations: [],
           unavailableReason:
             videos.length === 0
-              ? `Videos for “${query}” are not available currently — this section is actively being improved.`
+              ? `Videos for “${query}” are not available currently.`
               : undefined,
           peopleAlsoAsk: [],
           relatedSearches: [`${query} Nepal`, `${query} highlights`, `${query} live`],

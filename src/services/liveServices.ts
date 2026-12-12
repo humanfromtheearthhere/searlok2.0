@@ -278,6 +278,56 @@ async function fetchWikimediaImagesBrowser(query: string): Promise<WebResult[]> 
   return out;
 }
 
+function fmtVideoDuration(sec?: number): string | undefined {
+  if (typeof sec !== "number" || Number.isNaN(sec) || sec <= 0) return undefined;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+async function fetchDailymotionVideosBrowser(query: string): Promise<WebResult[]> {
+  const url = `https://api.dailymotion.com/videos?search=${encodeURIComponent(
+    query
+  )}&fields=id,title,thumbnail_360_url,url,duration,views_total,owner.screenname&limit=14`;
+  const { ok, data } = await fetchJsonSafe(url, undefined, 5000);
+  if (!ok || !Array.isArray(data?.list)) return [];
+  const out: WebResult[] = [];
+  for (const item of data.list) {
+    const title = String(item?.title || "").trim();
+    const videoUrl = String(item?.url || "").trim();
+    if (!title || !videoUrl) continue;
+    const channel = String(item?.["owner.screenname"] || "Dailymotion").trim();
+    const duration = fmtVideoDuration(Number(item?.duration));
+    const vCount = Number(item?.views_total);
+    const views =
+      !Number.isNaN(vCount) && vCount > 0
+        ? vCount >= 1_000_000
+          ? `${(vCount / 1_000_000).toFixed(1)}M`
+          : vCount >= 1_000
+          ? `${Math.round(vCount / 1_000)}K`
+          : String(vCount)
+        : undefined;
+    out.push({
+      title,
+      url: videoUrl,
+      displayUrl: "dailymotion.com",
+      source: channel,
+      sourceDomain: "dailymotion.com",
+      snippet: `Watch "${title}" by ${channel}${views ? ` · ${views} views` : ""}${duration ? ` (${duration})` : ""}.`,
+      date: "Video",
+      category: "Videos",
+      verified: true,
+      image: typeof item?.thumbnail_360_url === "string" ? item.thumbnail_360_url : undefined,
+      duration,
+      views,
+      channel,
+    });
+  }
+  return out;
+}
+
 async function fetchNewsDataBrowser(query = ""): Promise<TopStory[]> {
   const qPart = query.trim() ? `&q=${encodeURIComponent(query.trim())}` : "";
   const url = `https://newsdata.io/api/1/news?apikey=${NEWSDATA_API_KEY}&country=np${qPart}`;
@@ -472,7 +522,7 @@ export async function performLiveSearch(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query: trimmed, tab, lang }),
     },
-    9500
+    12000
   );
 
   if (backendRes.ok && backendRes.data?.webResults) {
@@ -543,7 +593,34 @@ export async function performLiveSearch(
     };
   }
 
-  if (tab === "Videos" || tab === "Shopping") {
+  if (tab === "Videos") {
+    const videos = await fetchDailymotionVideosBrowser(trimmed);
+    return {
+      query: trimmed,
+      tab,
+      directAnswer:
+        videos.length > 0 ? `Showing ${videos.length} live video results for “${trimmed}”.` : "",
+      knowledgePanel: null,
+      webResults: videos,
+      topStories: [],
+      mapLocations: [],
+      unavailableReason:
+        videos.length === 0
+          ? `Videos for “${trimmed}” are not available currently.`
+          : undefined,
+      peopleAlsoAsk: [],
+      relatedSearches: [`${trimmed} Nepal`, `${trimmed} highlights`, `${trimmed} live`],
+      groundedSources: videos.slice(0, 8).map((r) => ({
+        title: r.title,
+        url: r.url,
+        domain: r.displayUrl,
+        snippet: r.snippet,
+      })),
+      webSearchQueries: [trimmed],
+    };
+  }
+
+  if (tab === "Shopping") {
     return {
       query: trimmed,
       tab,
@@ -552,9 +629,9 @@ export async function performLiveSearch(
       webResults: [],
       topStories: [],
       mapLocations: [],
-      unavailableReason: `${tab} results for “${trimmed}” are not available currently — this section is in development.`,
+      unavailableReason: `Shopping results for “${trimmed}” are not available currently — more Nepal stores are in development.`,
       peopleAlsoAsk: [],
-      relatedSearches: [`${trimmed} Nepal`, `${trimmed} news`, `${trimmed} today`],
+      relatedSearches: [`${trimmed} price in Nepal`, `${trimmed} Daraz`, `${trimmed} review`],
       groundedSources: [],
       webSearchQueries: [trimmed],
     };
