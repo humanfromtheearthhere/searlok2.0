@@ -8,6 +8,8 @@ import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
 import {
   CITIES_WEATHER,
   CityWeather,
+  NEPSE_DATA,
+  NepseData,
   LangCode,
   SpaceMode,
   SURGING_NEWS,
@@ -20,7 +22,15 @@ import {
 import { Compass, Search, Languages } from "lucide-react";
 import { motion, LayoutGroup } from "motion/react";
 
-import { fetchLiveTrendingResilient } from "./services/liveServices";
+import {
+  fetchLiveTrendingResilient,
+  fetchLiveCitiesWeather,
+  fetchLiveNepse,
+} from "./services/liveServices";
+import {
+  NepalBottomTemples,
+  NepalFixedBottomRibbon,
+} from "./components/NepalHeritageArt";
 
 const DEFAULT_SECTIONS: Record<string, boolean> = {
   today: true,
@@ -54,12 +64,23 @@ export default function App() {
     }
   });
 
+  // Closeable UI preferences & High Info mode
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [trendsOpen, setTrendsOpen] = useState<boolean>(true);
+  const [infoCardOpen, setInfoCardOpen] = useState<boolean>(true);
+  const [highInfoMode, setHighInfoMode] = useState<boolean>(false);
+
   // Live Trending Searches shared across Search Home and Header Search Icon
   const [nepalTrends, setNepalTrends] = useState<TrendingSearchItem[]>(VERY_TRENDING_NEPAL);
   const [globalTrends, setGlobalTrends] = useState<TrendingSearchItem[]>(VERY_TRENDING_GLOBAL);
   const [trendsUpdatedAt, setTrendsUpdatedAt] = useState<string>("Live now");
   const [trendsLoading, setTrendsLoading] = useState(false);
   const [dismissedTrends, setDismissedTrends] = useState<string[]>([]);
+
+  // Live Real-Time Nepal Weather & Live Daily NEPSE
+  const [citiesWeather, setCitiesWeather] = useState<CityWeather[]>(CITIES_WEATHER);
+  const [selectedCity, setSelectedCity] = useState<CityWeather>(CITIES_WEATHER[0]);
+  const [nepseData, setNepseData] = useState<NepseData>(NEPSE_DATA);
 
   const fetchLiveTrending = useCallback(async (force = false) => {
     setTrendsLoading(true);
@@ -84,11 +105,45 @@ export default function App() {
     }
   }, []);
 
+  const refreshLiveWeather = useCallback(async () => {
+    try {
+      const liveCities = await fetchLiveCitiesWeather();
+      if (liveCities && liveCities.length > 0) {
+        setCitiesWeather(liveCities);
+        setSelectedCity((prev) => {
+          if (prev.city === "Your Location") return prev;
+          return liveCities.find((c) => c.city === prev.city) || liveCities[0];
+        });
+      }
+    } catch {
+      // Keep initial fallback
+    }
+  }, []);
+
+  const refreshLiveNepse = useCallback(async (force = false) => {
+    try {
+      const liveNepse = await fetchLiveNepse(force);
+      if (liveNepse && liveNepse.index) {
+        setNepseData(liveNepse);
+      }
+    } catch {
+      // Keep initial fallback
+    }
+  }, []);
+
   useEffect(() => {
     fetchLiveTrending(false);
-  }, [fetchLiveTrending]);
+    refreshLiveWeather();
+    refreshLiveNepse(false);
 
-  const [selectedCity, setSelectedCity] = useState<CityWeather>(CITIES_WEATHER[0]);
+    const wxTimer = window.setInterval(refreshLiveWeather, 10 * 60 * 1000);
+    const nepseTimer = window.setInterval(() => refreshLiveNepse(false), 5 * 60 * 1000);
+    return () => {
+      window.clearInterval(wxTimer);
+      window.clearInterval(nepseTimer);
+    };
+  }, [fetchLiveTrending, refreshLiveWeather, refreshLiveNepse]);
+
   const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem("ng_sections");
@@ -136,7 +191,6 @@ export default function App() {
     if (!clean) return;
     setSearchQuery(clean);
     setSpace("search");
-    // Ensure searched items automatically return into visible trends/searches
     setDismissedTrends((prev) =>
       prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())
     );
@@ -145,6 +199,14 @@ export default function App() {
       try {
         localStorage.setItem("ng_recent_q", JSON.stringify(next));
       } catch {}
+      return next;
+    });
+  };
+
+  const handleToggleHighInfo = (forceOn?: boolean) => {
+    setHighInfoMode((prev) => {
+      const next = typeof forceOn === "boolean" ? forceOn : !prev;
+      if (next) setInfoCardOpen(true);
       return next;
     });
   };
@@ -255,7 +317,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-dvh flex flex-col pt-[56px] bg-[var(--ng-canvas)] text-[var(--ng-ink)] transition-colors duration-200 ${
+      className={`min-h-dvh flex flex-col pt-[56px] pb-5 bg-[var(--ng-canvas)] text-[var(--ng-ink)] transition-colors duration-200 ${
         themeRolling ? "ng-theme-rolling" : ""
       }`}
     >
@@ -285,6 +347,8 @@ export default function App() {
         onClearRecent={handleClearRecent}
         onDismissTrend={handleDismissTrend}
         onRestoreTrends={handleRestoreTrends}
+        highInfoMode={highInfoMode}
+        onToggleHighInfo={handleToggleHighInfo}
       />
 
       {space === "search" && (
@@ -297,6 +361,7 @@ export default function App() {
           onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
           onOpenTool={handleOpenTool}
           selectedCity={selectedCity}
+          nepseData={nepseData}
           recentSearches={recentSearches}
           onClearRecent={handleClearRecent}
           onRemoveRecent={handleRemoveRecent}
@@ -308,6 +373,17 @@ export default function App() {
           dismissedTrends={dismissedTrends}
           onDismissTrend={handleDismissTrend}
           onRestoreTrends={handleRestoreTrends}
+          sidebarOpen={sidebarOpen}
+          onCloseSidebar={() => setSidebarOpen(false)}
+          onOpenSidebar={() => setSidebarOpen(true)}
+          trendsOpen={trendsOpen}
+          onCloseTrends={() => setTrendsOpen(false)}
+          onOpenTrends={() => setTrendsOpen(true)}
+          infoCardOpen={infoCardOpen}
+          onCloseInfoCard={() => setInfoCardOpen(false)}
+          onOpenInfoCard={() => setInfoCardOpen(true)}
+          highInfoMode={highInfoMode}
+          onToggleHighInfo={handleToggleHighInfo}
         />
       )}
 
@@ -315,7 +391,11 @@ export default function App() {
         <DiscoverPortal
           lang={lang}
           selectedCity={selectedCity}
+          nepseData={nepseData}
           visibleSections={visibleSections}
+          sidebarOpen={sidebarOpen}
+          onCloseSidebar={() => setSidebarOpen(false)}
+          onOpenSidebar={() => setSidebarOpen(true)}
           onOpenCustomize={() => setActiveModal({ type: "customize" })}
           onOpenWeatherPicker={() => setActiveModal({ type: "weather" })}
           onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
@@ -327,16 +407,27 @@ export default function App() {
         />
       )}
 
-      <Footer
-        lang={lang}
-        onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
-      />
+      <div
+        className={
+          !sidebarOpen
+            ? ""
+            : space === "discover"
+            ? "xl:pl-[72px]"
+            : "lg:pl-[84px]"
+        }
+      >
+        <NepalBottomTemples />
+        <Footer
+          lang={lang}
+          onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
+        />
+      </div>
 
       {/* Mobile Bottom Transparent Glass Nav Bar with Optical Magnifying Lens */}
       <LayoutGroup id="mobile-glass-lens">
         <nav
           aria-label="Mobile spaces"
-          className="md:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ng-card)]/50 backdrop-blur-md border border-[var(--ng-line)]/80 shadow-lg"
+          className="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1 p-1 rounded-full bg-[var(--ng-card)]/50 backdrop-blur-md border border-[var(--ng-line)]/80 shadow-lg"
         >
           {(
             [
@@ -430,8 +521,10 @@ export default function App() {
       <UtilityModals
         modal={activeModal}
         onClose={() => setActiveModal(null)}
+        citiesWeather={citiesWeather}
         selectedCity={selectedCity}
         onSelectCity={setSelectedCity}
+        nepseData={nepseData}
         visibleSections={visibleSections}
         onToggleSection={handleToggleSection}
         onResetSections={handleResetSections}
@@ -440,6 +533,7 @@ export default function App() {
         onOpenTool={handleOpenTool}
         onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
       />
+      <NepalFixedBottomRibbon active={Boolean(searchQuery)} />
     </div>
   );
 }

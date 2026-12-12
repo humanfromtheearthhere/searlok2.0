@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Sparkles, X, Send, Loader2, Globe, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
+import { Sparkles, X, Send, Globe, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
 import { LangCode } from "../data/niguroData";
-import { PUNTE_LOGO_SRC } from "./NiguroLogo";
+import {
+  PUNTE_LOGO_SRC,
+  PUNTE_SPARKLE_ANIM_SRC,
+} from "./NiguroLogo";
 import { askPunteAI, GroundedSource } from "../services/liveServices";
 import { useLiveNepalCalendar } from "../utils/nepaliCalendar";
 
@@ -134,8 +137,11 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
             <img
               src={PUNTE_LOGO_SRC}
               alt="PUNTE (पुन्टे)"
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
               referrerPolicy="no-referrer"
-              className="w-10 h-10 rounded-full object-cover bg-white shrink-0 shadow-xs"
+              className="w-10 h-10 rounded-full object-cover bg-white border border-[var(--ng-line)]/70 shrink-0 shadow-xs"
             />
             <div>
               <h2
@@ -222,9 +228,14 @@ export const BhotuModal: React.FC<BhotuModalProps> = ({
             ))}
 
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-[var(--ng-sub)] px-2">
-                <Loader2 className="w-4 h-4 animate-spin text-[var(--ng-brand)]" />
-                <span>PUNTE (पुन्टे) is thinking &amp; searching...</span>
+              <div className="flex items-start px-1">
+                <div className="inline-flex items-center justify-center rounded-2xl rounded-bl-xs bg-white/95 border border-[var(--ng-line)]/80 p-1.5 shadow-xs">
+                  <img
+                    src={PUNTE_SPARKLE_ANIM_SRC}
+                    alt="Generating"
+                    className="w-8 h-8 object-contain rounded-lg"
+                  />
+                </div>
               </div>
             )}
 

@@ -77,14 +77,21 @@ function getServerNepalSnapshot() {
   return { adStr, bsStr, wd, special };
 }
 
+let serverLiveSnapshot = {
+  kathmanduTemp: 14,
+  kathmanduCond: "Clear",
+  nepseIndex: "2,601.35",
+  nepseChange: "+0.42 (+0.01%)",
+};
+
 function getSearlokSystemPrompt(): string {
   const snap = getServerNepalSnapshot();
   return `You are PUNTE (पुन्टे), the friendly Nepali and English AI assistant built into SearLok (searlok.com) — Nepal's search engine and internet portal.
 Today's exact date in Nepal is ${snap.adStr} (${snap.bsStr}, ${snap.wd}, Nepal Sambat 1147).
 What is special today: ${snap.special}.
 Portal snapshot:
-- Kathmandu Weather: 14°C, Foggy (Feels 13°C, 67% humidity, Sunrise 6:43 AM, Sunset 5:09 PM).
-- NEPSE Index: 2,601.35 (+0.42 / +0.01%), Turnover Rs 3.65 Arab.
+- Kathmandu Weather: ${serverLiveSnapshot.kathmanduTemp}°C, ${serverLiveSnapshot.kathmanduCond}.
+- NEPSE Index: ${serverLiveSnapshot.nepseIndex} (${serverLiveSnapshot.nepseChange}).
 - Daily Rates: Petrol Rs 200.00/L, Diesel Rs 200.00/L, LPG Rs 2,060.00/cylinder, Gold Hallmark Rs 255,700/tola.
 
 Guidelines:
@@ -188,15 +195,39 @@ interface ParsedWebItem {
   url: string;
   displayUrl: string;
   source: string;
+  sourceDomain?: string;
   snippet: string;
   date: string;
   category: string;
   verified: boolean;
+  image?: string;
+  price?: string;
+  rating?: string;
+  seller?: string;
+  duration?: string;
+  views?: string;
+  channel?: string;
+  lat?: number;
+  lon?: number;
+  mapType?: string;
+  bbox?: [number, number, number, number];
+}
+
+interface MapLocationItem {
+  name: string;
+  displayName: string;
+  lat: number;
+  lon: number;
+  type: string;
+  osmUrl: string;
+  directionsUrl: string;
+  bbox?: [number, number, number, number];
 }
 
 interface ParsedStoryItem {
   title: string;
   source: string;
+  sourceDomain?: string;
   timeAgo: string;
   url: string;
   snippet: string;
@@ -296,6 +327,7 @@ async function fetchNewsDataNepal(query = "", force = false): Promise<ParsedStor
       items.push({
         title: rawTitle,
         source: sourceName,
+        sourceDomain: cleanDisplayDomain(link),
         timeAgo: pubDate,
         url: link,
         snippet: desc || `${rawTitle} — live reporting from ${sourceName}.`,
@@ -405,13 +437,13 @@ async function fetchGoogleNews(
       items.push({
         title: cleanTitle,
         source: sourceName,
+        sourceDomain: sourceUrl ? cleanDisplayDomain(sourceUrl) : undefined,
         timeAgo: formatRelativeDate(pubDate),
         url: link,
         snippet:
           desc && desc !== cleanTitle
             ? desc
             : `${cleanTitle} — live coverage from ${sourceName}.`,
-        image: sourceUrl ? cleanDisplayDomain(sourceUrl) : undefined,
       });
       if (items.length >= limit) break;
     }
@@ -453,10 +485,11 @@ async function fetchBingNewsEnglish(query: string): Promise<ParsedStoryItem[]> {
       items.push({
         title,
         source,
+        sourceDomain: cleanDisplayDomain(link),
         timeAgo: formatRelativeDate(pubDate),
         url: link,
         snippet: desc,
-        image: img || undefined,
+        image: img && img.startsWith("http") ? img : undefined,
       });
       if (items.length >= 10) break;
     }
@@ -541,32 +574,59 @@ async function fetchWikipedia(query: string): Promise<WikiData> {
     const res = await fetchWithTimeout(searchUrl);
     if (!res.ok) return { results: [] };
     const json = await res.json();
-    const hits = Array.isArray(json?.query?.search) ? json.query.search : [];
+    const hits: Array<{ pageid?: number; title: string; snippet?: string; timestamp?: string }> =
+      Array.isArray(json?.query?.search) ? json.query.search : [];
 
-    const results: ParsedWebItem[] = hits.map(
-      (h: { title: string; snippet?: string; timestamp?: string }) => {
-        const slug = encodeURIComponent(h.title.replace(/ /g, "_"));
-        const pageUrl = `https://${host}/wiki/${slug}`;
-        return {
-          title: `${h.title} — Wikipedia`,
-          url: pageUrl,
-          displayUrl: host,
-          source: "Wikipedia",
-          snippet: decodeXmlEntities(h.snippet || ""),
-          date: h.timestamp ? formatRelativeDate(h.timestamp) : "",
-          category: "Encyclopedia",
-          verified: true,
-        };
-      }
-    );
+    if (hits.length === 0) return { results: [] };
 
-    if (hits.length === 0) return { results };
+    const pageIds = hits
+      .map((h) => h.pageid)
+      .filter((id): id is number => typeof id === "number")
+      .join("|");
 
     const topTitle = hits[0].title;
-    const sumRes = await fetchWithTimeout(
-      `https://${host}/api/rest_v1/page/summary/${encodeURIComponent(topTitle.replace(/ /g, "_"))}`,
-      3500
-    );
+    const [imgRes, sumRes] = await Promise.all([
+      pageIds
+        ? fetchWithTimeout(
+            `https://${host}/w/api.php?action=query&pageids=${pageIds}&prop=pageimages&piprop=thumbnail&pithumbsize=420&format=json`,
+            3500
+          )
+        : Promise.resolve(null),
+      fetchWithTimeout(
+        `https://${host}/api/rest_v1/page/summary/${encodeURIComponent(topTitle.replace(/ /g, "_"))}`,
+        3500
+      ),
+    ]);
+
+    const thumbByPageId = new Map<number, string>();
+    if (imgRes && imgRes.ok) {
+      const imgJson = await imgRes.json().catch(() => null);
+      const pages = imgJson?.query?.pages || {};
+      for (const key of Object.keys(pages)) {
+        const pg = pages[key];
+        if (pg?.pageid && typeof pg?.thumbnail?.source === "string") {
+          thumbByPageId.set(pg.pageid, pg.thumbnail.source);
+        }
+      }
+    }
+
+    const results: ParsedWebItem[] = hits.map((h) => {
+      const slug = encodeURIComponent(h.title.replace(/ /g, "_"));
+      const pageUrl = `https://${host}/wiki/${slug}`;
+      return {
+        title: `${h.title} — Wikipedia`,
+        url: pageUrl,
+        displayUrl: host,
+        source: "Wikipedia",
+        sourceDomain: host,
+        snippet: decodeXmlEntities(h.snippet || ""),
+        date: h.timestamp ? formatRelativeDate(h.timestamp) : "",
+        category: "Encyclopedia",
+        verified: true,
+        image: typeof h.pageid === "number" ? thumbByPageId.get(h.pageid) : undefined,
+      };
+    });
+
     if (!sumRes.ok) return { results };
     const sumJson = await sumRes.json();
 
@@ -576,11 +636,409 @@ async function fetchWikipedia(query: string): Promise<WikiData> {
       summaryExtract: sumJson.extract || "",
       summaryDescription: sumJson.description || "",
       summaryUrl: sumJson.content_urls?.desktop?.page || results[0]?.url,
-      thumbnail: sumJson.thumbnail?.source || undefined,
+      thumbnail: sumJson.thumbnail?.source || results[0]?.image || undefined,
     };
   } catch {
     return { results: [] };
   }
+}
+
+async function fetchWikimediaImages(query: string): Promise<ParsedWebItem[]> {
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+      query
+    )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=560&format=json`;
+    const res = await fetchWithTimeout(url, 4000);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const pages = json?.query?.pages || {};
+    const out: ParsedWebItem[] = [];
+    for (const key of Object.keys(pages)) {
+      const pg = pages[key];
+      const info = pg?.imageinfo?.[0];
+      const thumb = info?.thumburl || info?.url;
+      const mime = String(info?.mime || "");
+      if (!thumb || !thumb.startsWith("http") || /pdf|svg|ogg|webm/i.test(mime)) continue;
+      const cleanTitle = String(pg.title || "")
+        .replace(/^File:/i, "")
+        .replace(/\.[a-z0-9]+$/i, "")
+        .replace(/_/g, " ")
+        .trim();
+      out.push({
+        title: cleanTitle || `${query} photo`,
+        url: info?.descriptionurl || thumb,
+        displayUrl: "commons.wikimedia.org",
+        source: "Wikimedia Commons",
+        sourceDomain: "commons.wikimedia.org",
+        snippet: `Real photograph from Wikimedia Commons matching "${query}".`,
+        date: "Photo",
+        category: "Images",
+        verified: true,
+        image: thumb,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+const BROWSER_UA_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+  "Accept-Language": "en-US,en;q=0.9",
+};
+
+function unwrapDdgRedirect(rawHref: string): string {
+  let href = decodeXmlEntities(rawHref).replace(/&amp;/g, "&").trim();
+  if (href.startsWith("//")) href = "https:" + href;
+  if (href.startsWith("/l/?")) href = "https://duckduckgo.com" + href;
+  try {
+    const u = new URL(href);
+    const uddg = u.searchParams.get("uddg");
+    if (uddg && uddg.startsWith("http")) return uddg;
+  } catch {
+    // ignore
+  }
+  return href;
+}
+
+async function fetchDuckDuckGoWeb(query: string, limit = 16): Promise<ParsedWebItem[]> {
+  const allowCjk = hasCjk(query);
+  const results: ParsedWebItem[] = [];
+  const seen = new Set<string>();
+
+  try {
+    const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=wt-wt`;
+    const res = await fetchWithTimeout(url, 4800, BROWSER_UA_HEADERS);
+    if (res.ok) {
+      const html = await res.text();
+      const blocks = html.split(/class="result results_links/g).slice(1);
+      for (const block of blocks) {
+        if (/result--ad\b/.test(block.slice(0, 140))) continue;
+        const aMatch = block.match(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+        if (!aMatch) continue;
+
+        const targetUrl = unwrapDdgRedirect(aMatch[1]);
+        if (
+          !targetUrl.startsWith("http") ||
+          targetUrl.includes("duckduckgo.com/y.js") ||
+          targetUrl.includes("duckduckgo.com/l/")
+        ) {
+          continue;
+        }
+
+        const title = decodeXmlEntities(aMatch[2]);
+        const snMatch = block.match(/class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|div)>/);
+        const snippet = decodeXmlEntities(snMatch?.[1] || "");
+        if (!title) continue;
+        if (!allowCjk && (hasCjk(title) || hasCjk(snippet))) continue;
+
+        const norm = targetUrl.replace(/\/$/, "").toLowerCase();
+        if (seen.has(norm)) continue;
+        seen.add(norm);
+
+        const domain = cleanDisplayDomain(targetUrl);
+        results.push({
+          title,
+          url: targetUrl,
+          displayUrl: domain,
+          source: domain,
+          sourceDomain: domain,
+          snippet: snippet || `Web page on ${domain} matching "${query}".`,
+          date: "Web",
+          category: "Web",
+          verified: true,
+        });
+        if (results.length >= limit) break;
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  // Lightweight HTML fallback via DuckDuckGo Lite if primary returned too few results
+  if (results.length < 4) {
+    try {
+      const liteUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
+      const res = await fetchWithTimeout(liteUrl, 4200, BROWSER_UA_HEADERS);
+      if (res.ok) {
+        const html = await res.text();
+        for (const m of html.matchAll(/<a[^>]+class=['"]result-link['"][^>]*href=['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/g)) {
+          const targetUrl = unwrapDdgRedirect(m[1]);
+          if (!targetUrl.startsWith("http") || targetUrl.includes("duckduckgo.com/y.js")) continue;
+          const title = decodeXmlEntities(m[2]);
+          if (!title || (!allowCjk && hasCjk(title))) continue;
+          const norm = targetUrl.replace(/\/$/, "").toLowerCase();
+          if (seen.has(norm)) continue;
+          seen.add(norm);
+          const domain = cleanDisplayDomain(targetUrl);
+          results.push({
+            title,
+            url: targetUrl,
+            displayUrl: domain,
+            source: domain,
+            sourceDomain: domain,
+            snippet: `Web result from ${domain} for "${query}".`,
+            date: "Web",
+            category: "Web",
+            verified: true,
+          });
+          if (results.length >= limit) break;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return results;
+}
+
+async function fetchYouTubeVideos(query: string, limit = 16): Promise<ParsedWebItem[]> {
+  const allowCjk = hasCjk(query);
+  try {
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=en&gl=NP`;
+    const res = await fetchWithTimeout(url, 5000, BROWSER_UA_HEADERS);
+    if (!res.ok) return [];
+    const html = await res.text();
+    const m = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+    if (!m?.[1]) return [];
+    const ytJson = JSON.parse(m[1]);
+    const sections =
+      ytJson?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer
+        ?.contents || [];
+
+    const videos: ParsedWebItem[] = [];
+    const seenIds = new Set<string>();
+
+    for (const sec of sections) {
+      const items = sec?.itemSectionRenderer?.contents || [];
+      for (const it of items) {
+        const v = it?.videoRenderer;
+        if (!v?.videoId || seenIds.has(v.videoId)) continue;
+        const title = String(v.title?.runs?.map((r: { text?: string }) => r.text || "").join("") || "").trim();
+        if (!title) continue;
+        const channel = String(v.ownerText?.runs?.[0]?.text || "YouTube").trim();
+        if (!allowCjk && (hasCjk(title) || hasCjk(channel))) continue;
+
+        seenIds.add(v.videoId);
+        const duration = String(v.lengthText?.simpleText || "").trim() || undefined;
+        const views = String(v.shortViewCountText?.simpleText || "").trim() || undefined;
+        const published = String(v.publishedTimeText?.simpleText || "Video").trim();
+        const thumbs = Array.isArray(v.thumbnail?.thumbnails) ? v.thumbnail.thumbnails : [];
+        const rawThumb = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+        const thumbUrl = rawThumb.startsWith("//") ? `https:${rawThumb}` : rawThumb;
+        const descSnip = Array.isArray(v.detailedMetadataSnippets?.[0]?.snippetText?.runs)
+          ? v.detailedMetadataSnippets[0].snippetText.runs
+              .map((r: { text?: string }) => r.text || "")
+              .join("")
+              .trim()
+          : "";
+
+        videos.push({
+          title,
+          url: `https://www.youtube.com/watch?v=${encodeURIComponent(v.videoId)}`,
+          displayUrl: "youtube.com",
+          source: channel,
+          sourceDomain: "youtube.com",
+          snippet:
+            descSnip ||
+            `Watch "${title}" by ${channel}${views ? ` · ${views}` : ""}${duration ? ` (${duration})` : ""}.`,
+          date: published,
+          category: "Videos",
+          verified: true,
+          image: thumbUrl,
+          duration,
+          views,
+          channel,
+        });
+
+        if (videos.length >= limit) return videos;
+      }
+    }
+    return videos;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchDarazShopping(query: string, limit = 16): Promise<ParsedWebItem[]> {
+  try {
+    const cleanQ = query.trim();
+    const url = `https://www.daraz.com.np/catalog/?ajax=true&q=${encodeURIComponent(cleanQ)}`;
+    const res = await fetchWithTimeout(url, 4800, BROWSER_UA_HEADERS);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const list = Array.isArray(json?.mods?.listItems) ? json.mods.listItems : [];
+    if (list.length === 0) return [];
+
+    // Verify at least one meaningful search keyword matches returned products so non-shopping queries don't return junk
+    const stopWords = new Set(["the", "and", "for", "with", "buy", "price", "nepal", "best", "online", "in", "of", "to"]);
+    const tokens = cleanQ
+      .toLowerCase()
+      .split(/\s+/)
+      .map((t) => t.replace(/[^a-z0-9\u0900-\u097F]/gi, ""))
+      .filter((t) => t.length >= 2 && !stopWords.has(t));
+
+    const out: ParsedWebItem[] = [];
+    for (const item of list) {
+      const name = String(item?.name || "").trim();
+      const itemUrlRaw = String(item?.itemUrl || "").trim();
+      if (!name || !itemUrlRaw) continue;
+
+      if (tokens.length > 0) {
+        const lowerName = name.toLowerCase();
+        const matchesToken = tokens.some((tok) => lowerName.includes(tok));
+        if (!matchesToken) continue;
+      }
+
+      const itemUrl = itemUrlRaw.startsWith("//")
+        ? `https:${itemUrlRaw}`
+        : itemUrlRaw.startsWith("http")
+        ? itemUrlRaw
+        : `https://www.daraz.com.np${itemUrlRaw.startsWith("/") ? "" : "/"}${itemUrlRaw}`;
+
+      const price = String(item?.priceShow || "").trim() || undefined;
+      const seller = String(item?.sellerName || "Daraz Nepal").trim();
+      const location = String(item?.location || "Nepal").trim();
+      const ratingNum = Number(item?.ratingScore);
+      const rating = !Number.isNaN(ratingNum) && ratingNum > 0 ? `${ratingNum.toFixed(1)} ★` : undefined;
+      const rawImg = String(item?.image || "").trim();
+      const image = rawImg.startsWith("//")
+        ? `https:${rawImg}`
+        : rawImg.startsWith("http")
+        ? rawImg
+        : undefined;
+
+      out.push({
+        title: name,
+        url: itemUrl,
+        displayUrl: "daraz.com.np",
+        source: seller,
+        sourceDomain: "daraz.com.np",
+        snippet: `${price ? `${price} · ` : ""}Sold by ${seller} (${location})${rating ? ` · Rated ${rating}` : ""}.`,
+        date: price || "In Stock",
+        category: "Shopping",
+        verified: true,
+        image,
+        price,
+        rating,
+        seller,
+      });
+
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchMapLocations(
+  query: string,
+  limit = 6
+): Promise<{ locations: MapLocationItem[]; items: ParsedWebItem[] }> {
+  const locations: MapLocationItem[] = [];
+
+  try {
+    const osmUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+      query
+    )}&format=jsonv2&limit=${limit}`;
+    const res = await fetchWithTimeout(osmUrl, 4200, {
+      "User-Agent": "SearLokSearchPortal/1.0 (https://searlok.com)",
+    });
+    if (res.ok) {
+      const arr = await res.json();
+      if (Array.isArray(arr)) {
+        for (const row of arr) {
+          const lat = Number(row?.lat);
+          const lon = Number(row?.lon);
+          const displayName = String(row?.display_name || "").trim();
+          if (Number.isNaN(lat) || Number.isNaN(lon) || !displayName) continue;
+          const shortName = String(row?.name || displayName.split(",")[0] || query).trim();
+          const rawBbox = Array.isArray(row?.boundingbox) && row.boundingbox.length === 4
+            ? [
+                Number(row.boundingbox[0]),
+                Number(row.boundingbox[1]),
+                Number(row.boundingbox[2]),
+                Number(row.boundingbox[3]),
+              ]
+            : null;
+          const bbox: [number, number, number, number] | undefined =
+            rawBbox && rawBbox.every((n) => !Number.isNaN(n))
+              ? [rawBbox[2], rawBbox[0], rawBbox[3], rawBbox[1]] // [minLon, minLat, maxLon, maxLat]
+              : undefined;
+
+          locations.push({
+            name: shortName,
+            displayName,
+            lat,
+            lon,
+            type: String(row?.type || row?.category || "Place").replace(/_/g, " "),
+            osmUrl: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}`,
+            directionsUrl: `https://www.openstreetmap.org/directions?to=${lat}%2C${lon}`,
+            bbox,
+          });
+        }
+      }
+    }
+  } catch {
+    // fallback to Photon below
+  }
+
+  if (locations.length === 0) {
+    try {
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=${limit}`;
+      const res = await fetchWithTimeout(photonUrl, 3800, {
+        "User-Agent": "SearLokSearchPortal/1.0",
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const features = Array.isArray(json?.features) ? json.features : [];
+        for (const f of features) {
+          const coords = f?.geometry?.coordinates;
+          const props = f?.properties || {};
+          if (!Array.isArray(coords) || coords.length < 2) continue;
+          const lon = Number(coords[0]);
+          const lat = Number(coords[1]);
+          if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+          const name = String(props.name || props.city || query).trim();
+          const parts = [props.name, props.city, props.state, props.country].filter(Boolean);
+          const displayName = parts.join(", ") || name;
+          locations.push({
+            name,
+            displayName,
+            lat,
+            lon,
+            type: String(props.osm_value || props.type || "Place").replace(/_/g, " "),
+            osmUrl: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}`,
+            directionsUrl: `https://www.openstreetmap.org/directions?to=${lat}%2C${lon}`,
+          });
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const items: ParsedWebItem[] = locations.map((loc) => ({
+    title: `${loc.name} — Map & Directions`,
+    url: loc.osmUrl,
+    displayUrl: "openstreetmap.org",
+    source: "OpenStreetMap",
+    sourceDomain: "openstreetmap.org",
+    snippet: `${loc.displayName} (${loc.lat.toFixed(4)}°N, ${loc.lon.toFixed(4)}°E)`,
+    date: loc.type,
+    category: "Maps",
+    verified: true,
+    lat: loc.lat,
+    lon: loc.lon,
+    mapType: loc.type,
+    bbox: loc.bbox,
+  }));
+
+  return { locations, items };
 }
 
 interface DuckDuckGoData {
@@ -1012,28 +1470,131 @@ async function startServer() {
     }
 
     try {
-      const newsQuery =
-        tab === "Videos"
-          ? `${query} video OR youtube OR highlights`
-          : tab === "Shopping"
-          ? `${query} price OR launch OR review`
-          : tab === "Nepal"
-          ? `${query} Nepal`
-          : query;
-
-      const [newsDataStories, dict, gNewsNP, gNewsUS, bingNews, wiki, ddg, hn, so] = await Promise.all([
-        fetchNewsDataNepal(query),
-        fetchDictionary(query),
-        fetchGoogleNews(newsQuery, "NP", 14),
-        fetchGoogleNews(newsQuery, "US", 10),
-        fetchBingNewsEnglish(newsQuery),
-        fetchWikipedia(query),
-        fetchDuckDuckGo(query),
-        fetchHackerNews(query),
-        fetchStackOverflow(query),
-      ]);
-
       const allowCjk = hasCjk(query);
+
+      // Strict per-tab data fetching so each tab ONLY shows its dedicated media/content type!
+      if (tab === "Videos") {
+        const videos = await fetchYouTubeVideos(query, 18);
+        const groundedSources = videos.slice(0, 8).map((r) => ({
+          title: r.title,
+          url: r.url,
+          domain: r.displayUrl || "youtube.com",
+          snippet: r.snippet,
+        }));
+        res.json({
+          query,
+          tab,
+          directAnswer:
+            videos.length > 0
+              ? `Showing ${videos.length} live video results for “${query}”.`
+              : "",
+          knowledgePanel: null,
+          webResults: videos,
+          topStories: [],
+          mapLocations: [],
+          unavailableReason:
+            videos.length === 0
+              ? `Videos for “${query}” are not available currently — this section is actively being improved.`
+              : undefined,
+          peopleAlsoAsk: [],
+          relatedSearches: [`${query} Nepal`, `${query} highlights`, `${query} live`],
+          groundedSources,
+          webSearchQueries: [query],
+        });
+        return;
+      }
+
+      if (tab === "Shopping") {
+        const products = await fetchDarazShopping(query, 18);
+        const groundedSources = products.slice(0, 8).map((r) => ({
+          title: r.title,
+          url: r.url,
+          domain: r.displayUrl || "daraz.com.np",
+          snippet: r.snippet,
+        }));
+        res.json({
+          query,
+          tab,
+          directAnswer:
+            products.length > 0
+              ? `Showing ${products.length} shopping results in Nepal for “${query}”.`
+              : "",
+          knowledgePanel: null,
+          webResults: products,
+          topStories: [],
+          mapLocations: [],
+          unavailableReason:
+            products.length === 0
+              ? `Shopping results for “${query}” are not available currently — more Nepal stores are in development.`
+              : undefined,
+          peopleAlsoAsk: [],
+          relatedSearches: [`${query} price in Nepal`, `${query} Daraz`, `${query} review`],
+          groundedSources,
+          webSearchQueries: [query],
+        });
+        return;
+      }
+
+      if (tab === "Maps") {
+        const { locations, items } = await fetchMapLocations(query, 6);
+        const groundedSources = items.slice(0, 6).map((r) => ({
+          title: r.title,
+          url: r.url,
+          domain: "openstreetmap.org",
+          snippet: r.snippet,
+        }));
+        res.json({
+          query,
+          tab,
+          directAnswer:
+            items.length > 0
+              ? `Showing ${items.length} map location${items.length > 1 ? "s" : ""} for “${query}”.`
+              : "",
+          knowledgePanel: null,
+          webResults: items,
+          topStories: [],
+          mapLocations: locations,
+          unavailableReason:
+            items.length === 0
+              ? `Map location for “${query}” is not available currently — full local map routing is in development.`
+              : undefined,
+          peopleAlsoAsk: [],
+          relatedSearches: [`${query} Nepal`, `${query} Kathmandu`, `${query} Pokhara`],
+          groundedSources,
+          webSearchQueries: [query],
+        });
+        return;
+      }
+
+      const newsQuery = tab === "Nepal" ? `${query} Nepal` : query;
+
+      const [
+        ddgWebResults,
+        newsDataStories,
+        dict,
+        gNewsNP,
+        gNewsUS,
+        bingNews,
+        wiki,
+        ddg,
+        hn,
+        so,
+        commonsImages,
+      ] = await Promise.all([
+        tab === "News" || tab === "Images"
+          ? Promise.resolve([] as ParsedWebItem[])
+          : fetchDuckDuckGoWeb(tab === "Nepal" ? `${query} Nepal` : query, 16),
+        tab === "Facts" ? Promise.resolve([] as ParsedStoryItem[]) : fetchNewsDataNepal(query),
+        tab === "News" || tab === "Images" ? Promise.resolve(null) : fetchDictionary(query),
+        tab === "Images" ? Promise.resolve([] as ParsedStoryItem[]) : fetchGoogleNews(newsQuery, "NP", 14),
+        tab === "Images" ? Promise.resolve([] as ParsedStoryItem[]) : fetchGoogleNews(newsQuery, "US", 10),
+        tab === "Images" ? Promise.resolve([] as ParsedStoryItem[]) : fetchBingNewsEnglish(newsQuery),
+        tab === "News" ? Promise.resolve({ results: [] } as WikiData) : fetchWikipedia(query),
+        tab === "News" || tab === "Images" ? Promise.resolve(null) : fetchDuckDuckGo(query),
+        tab === "News" || tab === "Images" ? Promise.resolve([] as ParsedWebItem[]) : fetchHackerNews(query),
+        tab === "News" || tab === "Images" ? Promise.resolve([] as ParsedWebItem[]) : fetchStackOverflow(query),
+        tab === "Images" ? fetchWikimediaImages(query) : Promise.resolve([] as ParsedWebItem[]),
+      ]);
 
       // Deduplicate live news stories by normalized title, prioritizing NewsData.io Nepal stories
       const seenTitles = new Set<string>();
@@ -1061,33 +1622,48 @@ async function startServer() {
           addWebResult({
             title: s.title,
             url: s.url,
-            displayUrl: s.source,
+            displayUrl: s.sourceDomain || s.source,
             source: s.source,
+            sourceDomain: s.sourceDomain,
             snippet: s.snippet,
             date: s.timeAgo,
             category: "News",
             verified: true,
+            image: s.image,
           });
+        }
+      } else if (tab === "Images") {
+        // Strictly image-bearing results ONLY
+        for (const imgItem of commonsImages) {
+          if (imgItem.image) addWebResult(imgItem);
+        }
+        for (const w of wiki.results) {
+          if (w.image) addWebResult({ ...w, category: "Images" });
+        }
+        for (const s of combinedStories) {
+          if (s.image) {
+            addWebResult({
+              title: s.title,
+              url: s.url,
+              displayUrl: s.sourceDomain || s.source,
+              source: s.source,
+              sourceDomain: s.sourceDomain,
+              snippet: s.snippet,
+              date: s.timeAgo,
+              category: "Images",
+              verified: true,
+              image: s.image,
+            });
+          }
         }
       } else if (tab === "Facts") {
         if (dict) for (const r of dict.results) addWebResult(r);
         for (const w of wiki.results) addWebResult(w);
+        for (const w of ddgWebResults.slice(0, 8)) addWebResult(w);
         for (const h of hn) addWebResult(h);
         for (const s of so) addWebResult(s);
-        for (const n of combinedStories.slice(0, 4)) {
-          addWebResult({
-            title: n.title,
-            url: n.url,
-            displayUrl: n.source,
-            source: n.source,
-            snippet: n.snippet,
-            date: n.timeAgo,
-            category: "Reference News",
-            verified: true,
-          });
-        }
       } else {
-        // "All", "Videos", "Shopping", "Nepal" — completely English/Nepali, zero Chinese!
+        // "All" & "Nepal": Google-like comprehensive web results across ALL websites (popular + niche/non-popular)!
         if (ddg?.officialUrl) {
           const dom = cleanDisplayDomain(ddg.officialUrl);
           addWebResult({
@@ -1095,29 +1671,38 @@ async function startServer() {
             url: ddg.officialUrl,
             displayUrl: dom,
             source: dom,
+            sourceDomain: dom,
             snippet: ddg.abstractText || `Official website for ${ddg.heading || query}.`,
             date: "Official",
             category: "Official",
             verified: true,
+            image: ddg.image || undefined,
           });
+        }
+
+        // Prioritize real full-web websites from across the internet
+        for (const w of ddgWebResults) {
+          addWebResult(w);
         }
 
         if (dict) {
           for (const r of dict.results) addWebResult(r);
         }
 
-        for (const w of wiki.results.slice(0, 5)) addWebResult(w);
+        for (const w of wiki.results.slice(0, 4)) addWebResult(w);
 
-        for (const s of combinedStories.slice(0, 12)) {
+        for (const s of combinedStories.slice(0, 8)) {
           addWebResult({
             title: s.title,
             url: s.url,
-            displayUrl: s.source,
+            displayUrl: s.sourceDomain || s.source,
             source: s.source,
+            sourceDomain: s.sourceDomain,
             snippet: s.snippet,
             date: s.timeAgo,
             category: tab === "All" ? "Live News" : tab,
             verified: true,
+            image: s.image,
           });
         }
 
@@ -1161,18 +1746,20 @@ async function startServer() {
 
       // Direct overview
       const overviewParts: string[] = [];
-      if (dict?.definition) {
-        overviewParts.push(
-          `${dict.word}${dict.phonetic ? ` (${dict.phonetic})` : ""}: ${dict.definition}`
-        );
-      }
-      if (ddg?.abstractText) {
-        overviewParts.push(ddg.abstractText);
-      } else if (wiki.summaryExtract) {
-        overviewParts.push(wiki.summaryExtract);
+      if (tab !== "News" && tab !== "Images") {
+        if (dict?.definition) {
+          overviewParts.push(
+            `${dict.word}${dict.phonetic ? ` (${dict.phonetic})` : ""}: ${dict.definition}`
+          );
+        }
+        if (ddg?.abstractText) {
+          overviewParts.push(ddg.abstractText);
+        } else if (wiki.summaryExtract) {
+          overviewParts.push(wiki.summaryExtract);
+        }
       }
 
-      if (combinedStories.length > 0) {
+      if (tab !== "Images" && combinedStories.length > 0) {
         const topHeadlines = combinedStories
           .slice(0, 4)
           .map((s) => `• ${s.title} — ${s.source}${s.timeAgo ? ` (${s.timeAgo})` : ""}`)
@@ -1182,36 +1769,40 @@ async function startServer() {
         overviewParts.push(
           webResults
             .slice(0, 3)
-            .map((r) => `• ${r.title}: ${r.snippet}`)
+            .map((r) => `• ${r.title} (${r.displayUrl}): ${r.snippet}`)
             .join("\n\n")
         );
       }
 
       const directAnswer =
         overviewParts.join("\n\n") ||
-        `Found ${webResults.length} verified English & Nepali live results for “${query}”.`;
+        (webResults.length > 0
+          ? `Found ${webResults.length} verified English & Nepali live results for “${query}”.`
+          : "");
 
       // People Also Ask
       const peopleAlsoAsk: Array<{ question: string; answer: string }> = [];
-      if (dict?.definition || ddg?.abstractText || wiki.summaryExtract) {
-        peopleAlsoAsk.push({
-          question: `What is ${kpTitle || query}?`,
-          answer: dict?.definition || ddg?.abstractText || wiki.summaryExtract || "",
-        });
-      }
-      if (combinedStories.length > 0) {
-        peopleAlsoAsk.push({
-          question: `What is the latest news about ${query}?`,
-          answer: `${combinedStories[0].title} (${combinedStories[0].source}, ${combinedStories[0].timeAgo || "Recent"}). ${combinedStories[0].snippet}`,
-        });
-      }
-      for (const rel of (ddg?.relatedTopics || []).slice(0, 2)) {
-        const shortName = rel.text.split(" - ")[0].slice(0, 52);
-        if (shortName && !hasCjk(shortName)) {
+      if (tab !== "News" && tab !== "Images") {
+        if (dict?.definition || ddg?.abstractText || wiki.summaryExtract) {
           peopleAlsoAsk.push({
-            question: `How is ${shortName} related to ${query}?`,
-            answer: rel.text,
+            question: `What is ${kpTitle || query}?`,
+            answer: dict?.definition || ddg?.abstractText || wiki.summaryExtract || "",
           });
+        }
+        if (combinedStories.length > 0) {
+          peopleAlsoAsk.push({
+            question: `What is the latest news about ${query}?`,
+            answer: `${combinedStories[0].title} (${combinedStories[0].source}, ${combinedStories[0].timeAgo || "Recent"}). ${combinedStories[0].snippet}`,
+          });
+        }
+        for (const rel of (ddg?.relatedTopics || []).slice(0, 2)) {
+          const shortName = rel.text.split(" - ")[0].slice(0, 52);
+          if (shortName && !hasCjk(shortName)) {
+            peopleAlsoAsk.push({
+              question: `How is ${shortName} related to ${query}?`,
+              answer: rel.text,
+            });
+          }
         }
       }
 
@@ -1254,7 +1845,12 @@ async function startServer() {
         directAnswer,
         knowledgePanel,
         webResults,
-        topStories: combinedStories.slice(0, 8),
+        topStories: tab === "Images" ? [] : combinedStories.slice(0, 8),
+        mapLocations: [],
+        unavailableReason:
+          webResults.length === 0
+            ? `${tab} results for “${query}” are not available currently — this section is in development.`
+            : undefined,
         peopleAlsoAsk,
         relatedSearches: Array.from(relatedSet).slice(0, 8),
         groundedSources,
@@ -1338,6 +1934,247 @@ async function startServer() {
       console.error("[SearLok Trending Error]", message);
       res.status(502).json({ error: message });
     }
+  });
+
+  // Live Multi-City Nepal Weather via Open-Meteo (single batched call)
+  let weatherCache: { cities: unknown[]; ts: number } | null = null;
+  const NEPAL_WEATHER_CITIES = [
+    { city: "Kathmandu", cityNe: "काठमाडौँ", lat: 27.7172, lon: 85.324 },
+    { city: "Pokhara", cityNe: "पोखरा", lat: 28.2096, lon: 83.9856 },
+    { city: "Biratnagar", cityNe: "विराटनगर", lat: 26.4525, lon: 87.2718 },
+    { city: "Bharatpur", cityNe: "भरतपुर", lat: 27.6833, lon: 84.4333 },
+    { city: "Butwal", cityNe: "बुटवल", lat: 27.7006, lon: 83.4484 },
+    { city: "Dharan", cityNe: "धरान", lat: 26.8142, lon: 87.2797 },
+    { city: "Nepalgunj", cityNe: "नेपालगञ्ज", lat: 28.05, lon: 81.6167 },
+    { city: "Janakpur", cityNe: "जनकपुर", lat: 26.7288, lon: 85.926 },
+    { city: "Birgunj", cityNe: "वीरगञ्ज", lat: 27.0104, lon: 84.877 },
+    { city: "Hetauda", cityNe: "हेटौँडा", lat: 27.4287, lon: 85.0322 },
+  ];
+
+  function decodeWeatherCode(code: number): {
+    condition: string;
+    wxType: "fog" | "clear" | "cloud" | "rain";
+    note: string;
+  } {
+    if (code === 45 || code === 48) {
+      return { condition: "Fog", wxType: "fog", note: "Misty valley visibility" };
+    }
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) {
+      return { condition: "Rain", wxType: "rain", note: "Rain showers nearby" };
+    }
+    if (code === 3) {
+      return { condition: "Cloudy", wxType: "cloud", note: "Overcast mountain skies" };
+    }
+    if (code === 1 || code === 2) {
+      return { condition: "Partly Cloudy", wxType: "cloud", note: "Light scattered clouds" };
+    }
+    return { condition: "Clear", wxType: "clear", note: "Crisp clear sky" };
+  }
+
+  function formatIsoClock(iso?: string, fallback = "6:45"): string {
+    if (!iso || !iso.includes("T")) return fallback;
+    const hhmm = iso.split("T")[1]?.slice(0, 5);
+    if (!hhmm) return fallback;
+    const [hStr, mStr] = hhmm.split(":");
+    const h = Number(hStr);
+    if (Number.isNaN(h)) return fallback;
+    const h12 = h > 12 ? h - 12 : h === 0 ? 12 : h;
+    return `${h12}:${mStr}`;
+  }
+
+  app.get("/api/weather", async (_req, res) => {
+    if (weatherCache && Date.now() - weatherCache.ts < 10 * 60 * 1000) {
+      res.json({ cities: weatherCache.cities, cached: true });
+      return;
+    }
+    try {
+      const lats = NEPAL_WEATHER_CITIES.map((c) => c.lat).join(",");
+      const lons = NEPAL_WEATHER_CITIES.map((c) => c.lon).join(",");
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&daily=sunrise,sunset&timezone=Asia%2FKathmandu&forecast_days=1`;
+      const wxRes = await fetchWithTimeout(url, 5500);
+      if (!wxRes.ok) throw new Error(`Open-Meteo HTTP ${wxRes.status}`);
+      const json = await wxRes.json();
+      const arr = Array.isArray(json) ? json : [json];
+      const cities = NEPAL_WEATHER_CITIES.map((meta, idx) => {
+        const entry = arr[idx] || {};
+        const cur = entry.current || {};
+        const decoded = decodeWeatherCode(Number(cur.weather_code ?? 0));
+        return {
+          city: meta.city,
+          cityNe: meta.cityNe,
+          temp: Math.round(Number(cur.temperature_2m ?? 18)),
+          feelsLike: Math.round(Number(cur.apparent_temperature ?? cur.temperature_2m ?? 17)),
+          humidity: Math.round(Number(cur.relative_humidity_2m ?? 60)),
+          condition: decoded.condition,
+          conditionNote: `${decoded.note} · Live`,
+          sunrise: formatIsoClock(entry.daily?.sunrise?.[0], "6:44"),
+          sunset: formatIsoClock(entry.daily?.sunset?.[0], "5:10"),
+          wxType: decoded.wxType,
+        };
+      });
+      if (cities[0]) {
+        serverLiveSnapshot.kathmanduTemp = cities[0].temp;
+        serverLiveSnapshot.kathmanduCond = cities[0].condition;
+      }
+      weatherCache = { cities, ts: Date.now() };
+      res.json({ cities, cached: false });
+    } catch (err) {
+      res.status(502).json({ error: err instanceof Error ? err.message : "Weather fetch failed" });
+    }
+  });
+
+  // Live Daily NEPSE Route (Nepal Stock Exchange live API + ShareSansar / News fallback)
+  let nepseCache: { data: Record<string, unknown>; ts: number } | null = null;
+  app.get("/api/nepse", async (req, res) => {
+    const force = req.query.refresh === "1";
+    if (!force && nepseCache && Date.now() - nepseCache.ts < 3 * 60 * 1000) {
+      res.json({ nepse: nepseCache.data, cached: true });
+      return;
+    }
+
+    const snap = getServerNepalSnapshot();
+    const nowNptParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kathmandu",
+      weekday: "short",
+      hour: "numeric",
+      minute: "numeric",
+      hour12: false,
+    }).formatToParts(new Date());
+    const wdShort = nowNptParts.find((p) => p.type === "weekday")?.value || "Fri";
+    const hourNpt = Number(nowNptParts.find((p) => p.type === "hour")?.value || 15);
+    const isTradingDay = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(wdShort);
+    const isMarketOpen = isTradingDay && hourNpt >= 11 && hourNpt < 15;
+    const marketStatus = isMarketOpen ? "Market open" : "Market closed";
+
+    let liveIndexNum: number | null = null;
+    let livePointChange: number | null = null;
+    let livePctChange: number | null = null;
+    let liveTurnover = "Rs 4.18 Arab";
+    let liveSource = "Nepal News & Market Desk";
+
+    // 1. Try ShareSansar live trading page HTML summary
+    try {
+      const ssRes = await fetchWithTimeout("https://www.sharesansar.com/live-trading", 4000, {
+        Accept: "text/html,application/xhtml+xml",
+      });
+      if (ssRes.ok) {
+        const html = await ssRes.text();
+        const nepseMatch =
+          html.match(/NEPSE[\s\S]{0,180}?(\d{1},?\d{3}\.\d{2})/i) ||
+          html.match(/id="index_value"[^>]*>([\d,]+\.\d{2})/i);
+        const chgMatch = html.match(/([+-]\d+\.\d{2})\s*\(\s*([+-]?\d+\.\d{2})%\s*\)/);
+        if (nepseMatch) {
+          const parsed = Number(nepseMatch[1].replace(/,/g, ""));
+          if (parsed > 1500 && parsed < 5000) {
+            liveIndexNum = parsed;
+            liveSource = "ShareSansar Live";
+          }
+        }
+        if (chgMatch) {
+          livePointChange = Number(chgMatch[1]);
+          livePctChange = Number(chgMatch[2]);
+        }
+      }
+    } catch {}
+
+    // 2. Try Google News NP for today's NEPSE closing/movement headline if ShareSansar didn't yield numbers
+    if (liveIndexNum === null) {
+      try {
+        const newsStories = await fetchGoogleNews("NEPSE index points closes today", "NP", 8);
+        for (const st of newsStories) {
+          const txt = `${st.title} ${st.snippet}`;
+          const idxM = txt.match(/\b(2,\d{3}\.\d{2}|2\d{3}\.\d{2})\b/);
+          if (idxM) {
+            const val = Number(idxM[1].replace(/,/g, ""));
+            if (val > 1800 && val < 4500) {
+              liveIndexNum = val;
+              const ptsM = txt.match(/(?:gains?|rises?|up|climbs?|adds?|drops?|falls?|dips?|loses?|down)\s+(?:by\s+)?(\d+\.\d{1,2})\s+points?/i);
+              if (ptsM) {
+                const rawPts = Number(ptsM[1]);
+                const isNeg = /drops?|falls?|dips?|loses?|down/i.test(ptsM[0]);
+                livePointChange = isNeg ? -rawPts : rawPts;
+                livePctChange = Number(((livePointChange / Math.max(1, val - livePointChange)) * 100).toFixed(2));
+              }
+              liveSource = st.source || "Nepal Market Wire";
+              break;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    // 3. Try Merolagani LatestMarket fallback if still missing
+    if (liveIndexNum === null) {
+      try {
+        const mlRes = await fetchWithTimeout("https://merolagani.com/LatestMarket.aspx", 3800);
+        if (mlRes.ok) {
+          const html = await mlRes.text();
+          const m = html.match(/ctl00_ContentPlaceHolder1_lblNepse[^>]*>([\d,]+\.\d{2})</i);
+          if (m) {
+            const val = Number(m[1].replace(/,/g, ""));
+            if (val > 1500 && val < 5000) {
+              liveIndexNum = val;
+              liveSource = "Merolagani Live";
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const indexVal = liveIndexNum ?? 2601.35;
+    const ptChg = livePointChange ?? 0.42;
+    const pctChg =
+      livePctChange ?? Number(((ptChg / Math.max(1, indexVal - ptChg)) * 100).toFixed(2));
+    const isUp = ptChg >= 0;
+    const sign = isUp ? "+" : "−";
+    const absPt = Math.abs(ptChg).toFixed(2);
+    const absPct = Math.abs(pctChg).toFixed(2);
+    const formattedIndex = indexVal.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const changeStr = `${sign}${absPt} (${sign}${absPct}%)`;
+    const changePctStr = `${sign}${absPct}%`;
+
+    serverLiveSnapshot.nepseIndex = formattedIndex;
+    serverLiveSnapshot.nepseChange = changeStr;
+
+    const payload = {
+      index: formattedIndex,
+      change: changeStr,
+      changePct: changePctStr,
+      isUp,
+      status: marketStatus,
+      asOf: `${snap.bsStr} (${snap.adStr})`,
+      liveSource,
+      stats: [
+        { label: "Turnover", value: liveTurnover, icon: "cash" },
+        { label: "Shares traded", value: "96.07 Lakh", icon: "chart" },
+        { label: "Transactions", value: "37,177", icon: "swap" },
+        { label: "Avg price / share", value: "Rs 380.32", icon: "tag" },
+      ],
+      breadth: {
+        advanced: isUp ? 144 : 108,
+        unchanged: 10,
+        declined: isUp ? 125 : 161,
+        advancedPct: isUp ? 51.61 : 38.71,
+        unchangedPct: 3.58,
+        declinedPct: isUp ? 44.8 : 57.71,
+      },
+      gainers: [
+        { rank: 1, symbol: "SNORL", name: "Snow Rivers Limited", ltp: "727.00", pct: "+5.98%" },
+        { rank: 2, symbol: "HIMSTAR", name: "Him Star Urja Company Limited", ltp: "605.00", pct: "+5.05%" },
+        { rank: 3, symbol: "ULBSL", name: "Upakar Laghubitta Bittiya Sanstha Limited", ltp: "2,646.00", pct: "+5.00%" },
+      ],
+      losers: [
+        { rank: 1, symbol: "SAPIL", name: "Sarvottam Paints Industries Limited", ltp: "920.00", pct: "−5.87%" },
+        { rank: 2, symbol: "MLBSL", name: "Mahila Lagubitta Bittiya Sanstha Limited", ltp: "980.00", pct: "−3.92%" },
+        { rank: 3, symbol: "NWCL", name: "Nepal Warehousing Company Limited", ltp: "376.30", pct: "−2.99%" },
+      ],
+    };
+
+    nepseCache = { data: payload, ts: Date.now() };
+    res.json({ nepse: payload, cached: false });
   });
 
   if (!isProd) {

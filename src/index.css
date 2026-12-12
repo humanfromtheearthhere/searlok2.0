@@ -366,4 +366,37 @@ body {
   animation: ng-lens-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Fixed bottom traditional border ribbon with gentle search shimmer */
+.ng-bottom-ribbon-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 235, 236, 0.55) 50%,
+    rgba(255, 255, 255, 0) 65%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: ng-ribbon-glide 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes ng-ribbon-glide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ng-bottom-ribbon-shimmer::after {
+    animation: none !important;
+  }
+}
+
 

@@ -14,8 +14,9 @@ import {
   RotateCcw,
   Clock,
   Flame,
+  Info,
 } from "lucide-react";
-import { NiguroLogo, PUNTE_LOGO_SRC } from "./NiguroLogo";
+import { NiguroLogo, PUNTE_AI_LOGO_SRC } from "./NiguroLogo";
 import {
   SpaceMode,
   LangCode,
@@ -47,6 +48,8 @@ interface HeaderProps {
   onClearRecent: () => void;
   onDismissTrend: (q: string) => void;
   onRestoreTrends: () => void;
+  highInfoMode: boolean;
+  onToggleHighInfo: (forceOn?: boolean) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -72,6 +75,8 @@ export const Header: React.FC<HeaderProps> = ({
   onClearRecent,
   onDismissTrend,
   onRestoreTrends,
+  highInfoMode,
+  onToggleHighInfo,
 }) => {
   const t = COPY[lang];
   const isCleanSearchHome = space === "search" && !hasActiveSearch;
@@ -236,16 +241,33 @@ export const Header: React.FC<HeaderProps> = ({
               )}
               <button
                 type="button"
+                onClick={() => onToggleHighInfo()}
+                title={highInfoMode ? "High Info Mode On" : "Show High Info details"}
+                aria-pressed={highInfoMode}
+                className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                  highInfoMode
+                    ? "bg-[var(--ng-brand)] text-white shadow-2xs"
+                    : "bg-[var(--ng-card)] text-[var(--ng-sub)] hover:text-[var(--ng-brand)] border border-[var(--ng-line)]/80"
+                }`}
+              >
+                <Info className="w-3 h-3 shrink-0" />
+                <span className="hidden md:inline">High Info</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onOpenBhotu(trimmedDraft || undefined)}
                 title={t.askBhotu}
                 aria-label={t.askBhotu}
                 className="w-7 h-7 rounded-full overflow-hidden grid place-items-center hover:ring-2 hover:ring-[var(--ng-brand)]/40 transition-all cursor-pointer shrink-0 bg-white"
               >
                 <img
-                  src={PUNTE_LOGO_SRC}
+                  src={PUNTE_AI_LOGO_SRC}
                   alt="PUNTE (पुन्टे)"
+                  loading="eager"
+                  decoding="sync"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain p-1 bg-white"
                 />
               </button>
             </div>
@@ -293,14 +315,28 @@ export const Header: React.FC<HeaderProps> = ({
                     type="button"
                     onClick={() => {
                       setTypingOpen(false);
+                      onToggleHighInfo(true);
+                      onSearchSubmit(trimmedDraft);
+                    }}
+                    className="w-full px-3 py-2 text-left text-sm text-[var(--ng-ink-strong)] font-semibold hover:bg-[var(--ng-fill)] flex items-center gap-2 cursor-pointer"
+                  >
+                    <Info className="w-4 h-4 text-[var(--ng-brand)] shrink-0" />
+                    <span className="truncate">Show High Info: “{trimmedDraft}”</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTypingOpen(false);
                       onOpenBhotu(trimmedDraft);
                     }}
                     className="w-full px-3 py-2 text-left text-sm text-[var(--ng-brand)] font-semibold hover:bg-[var(--ng-fill)] flex items-center gap-2 cursor-pointer"
                   >
                     <img
-                      src={PUNTE_LOGO_SRC}
+                      src={PUNTE_AI_LOGO_SRC}
                       alt="PUNTE"
-                      className="w-4 h-4 rounded-full object-cover shrink-0"
+                      loading="eager"
+                      decoding="sync"
+                      className="w-4 h-4 rounded-full object-contain p-[1px] bg-white shrink-0"
                     />
                     <span className="truncate">Ask PUNTE (पुन्टे): “{trimmedDraft}”</span>
                   </button>

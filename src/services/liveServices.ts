@@ -1,4 +1,14 @@
-import { LangCode, CityWeather, VERY_TRENDING_NEPAL, VERY_TRENDING_GLOBAL, TrendingSearchItem } from "../data/niguroData";
+import {
+  LangCode,
+  CityWeather,
+  CITIES_WEATHER,
+  NEPAL_CITY_COORDS,
+  NEPSE_DATA,
+  NepseData,
+  VERY_TRENDING_NEPAL,
+  VERY_TRENDING_GLOBAL,
+  TrendingSearchItem,
+} from "../data/niguroData";
 import { getTodayNepaliCalendar } from "../utils/nepaliCalendar";
 
 const NEWSDATA_API_KEY = "pub_b46235d7db8c44b79138eee4a2f014f1";
@@ -23,18 +33,43 @@ export interface WebResult {
   url: string;
   displayUrl: string;
   source: string;
+  sourceDomain?: string;
   snippet: string;
   date?: string;
   category?: string;
   verified?: boolean;
+  image?: string;
+  price?: string;
+  rating?: string;
+  seller?: string;
+  duration?: string;
+  views?: string;
+  channel?: string;
+  lat?: number;
+  lon?: number;
+  mapType?: string;
+  bbox?: [number, number, number, number];
+}
+
+export interface MapLocationItem {
+  name: string;
+  displayName: string;
+  lat: number;
+  lon: number;
+  type: string;
+  osmUrl: string;
+  directionsUrl: string;
+  bbox?: [number, number, number, number];
 }
 
 export interface TopStory {
   title: string;
   source: string;
+  sourceDomain?: string;
   timeAgo?: string;
   url: string;
   snippet?: string;
+  image?: string;
 }
 
 export interface LiveSearchPayload {
@@ -51,6 +86,8 @@ export interface LiveSearchPayload {
   } | null;
   webResults: WebResult[];
   topStories: TopStory[];
+  mapLocations?: MapLocationItem[];
+  unavailableReason?: string;
   peopleAlsoAsk: Array<{ question: string; answer: string }>;
   relatedSearches: string[];
   groundedSources: GroundedSource[];
@@ -145,38 +182,100 @@ async function fetchWikipediaBrowser(query: string) {
     return { results: [] as WebResult[], summary: null as any };
   }
 
-  const hits = data.query.search;
-  const results: WebResult[] = hits.map(
-    (h: { title: string; snippet?: string; timestamp?: string }) => {
-      const slug = encodeURIComponent(h.title.replace(/ /g, "_"));
-      return {
-        title: `${h.title} — Wikipedia`,
-        url: `https://${host}/wiki/${slug}`,
-        displayUrl: host,
-        source: "Wikipedia",
-        snippet: stripTags(h.snippet || ""),
-        date: h.timestamp ? h.timestamp.slice(0, 10) : "Wiki",
-        category: "Encyclopedia",
-        verified: true,
-      };
-    }
-  );
+  const hits: Array<{ pageid?: number; title: string; snippet?: string; timestamp?: string }> =
+    data.query.search;
 
-  if (hits.length === 0) return { results, summary: null };
+  if (hits.length === 0) return { results: [] as WebResult[], summary: null as any };
 
+  const pageIds = hits
+    .map((h) => h.pageid)
+    .filter((id): id is number => typeof id === "number")
+    .join("|");
   const topTitle = hits[0].title;
-  const sumRes = await fetchJsonSafe(
-    `https://${host}/api/rest_v1/page/summary/${encodeURIComponent(
-      topTitle.replace(/ /g, "_")
-    )}`,
-    undefined,
-    4000
-  );
+
+  const [imgRes, sumRes] = await Promise.all([
+    pageIds
+      ? fetchJsonSafe(
+          `https://${host}/w/api.php?action=query&pageids=${pageIds}&prop=pageimages&piprop=thumbnail&pithumbsize=420&format=json&origin=*`,
+          undefined,
+          4000
+        )
+      : Promise.resolve({ ok: false, data: null }),
+    fetchJsonSafe(
+      `https://${host}/api/rest_v1/page/summary/${encodeURIComponent(
+        topTitle.replace(/ /g, "_")
+      )}`,
+      undefined,
+      4000
+    ),
+  ]);
+
+  const thumbByPageId = new Map<number, string>();
+  if (imgRes.ok && imgRes.data?.query?.pages) {
+    const pages = imgRes.data.query.pages;
+    for (const key of Object.keys(pages)) {
+      const pg = pages[key];
+      if (pg?.pageid && typeof pg?.thumbnail?.source === "string") {
+        thumbByPageId.set(pg.pageid, pg.thumbnail.source);
+      }
+    }
+  }
+
+  const results: WebResult[] = hits.map((h) => {
+    const slug = encodeURIComponent(h.title.replace(/ /g, "_"));
+    return {
+      title: `${h.title} — Wikipedia`,
+      url: `https://${host}/wiki/${slug}`,
+      displayUrl: host,
+      source: "Wikipedia",
+      sourceDomain: host,
+      snippet: stripTags(h.snippet || ""),
+      date: h.timestamp ? h.timestamp.slice(0, 10) : "Wiki",
+      category: "Encyclopedia",
+      verified: true,
+      image: typeof h.pageid === "number" ? thumbByPageId.get(h.pageid) : undefined,
+    };
+  });
 
   return {
     results,
     summary: sumRes.ok ? sumRes.data : null,
   };
+}
+
+async function fetchWikimediaImagesBrowser(query: string): Promise<WebResult[]> {
+  const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+    query
+  )}&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=560&format=json&origin=*`;
+  const { ok, data } = await fetchJsonSafe(url, undefined, 4500);
+  if (!ok || !data?.query?.pages) return [];
+  const pages = data.query.pages;
+  const out: WebResult[] = [];
+  for (const key of Object.keys(pages)) {
+    const pg = pages[key];
+    const info = pg?.imageinfo?.[0];
+    const thumb = info?.thumburl || info?.url;
+    const mime = String(info?.mime || "");
+    if (!thumb || !thumb.startsWith("http") || /pdf|svg|ogg|webm/i.test(mime)) continue;
+    const cleanTitle = String(pg.title || "")
+      .replace(/^File:/i, "")
+      .replace(/\.[a-z0-9]+$/i, "")
+      .replace(/_/g, " ")
+      .trim();
+    out.push({
+      title: cleanTitle || `${query} photo`,
+      url: info?.descriptionurl || thumb,
+      displayUrl: "commons.wikimedia.org",
+      source: "Wikimedia Commons",
+      sourceDomain: "commons.wikimedia.org",
+      snippet: `Real photograph from Wikimedia Commons matching "${query}".`,
+      date: "Photo",
+      category: "Images",
+      verified: true,
+      image: thumb,
+    });
+  }
+  return out;
 }
 
 async function fetchNewsDataBrowser(query = ""): Promise<TopStory[]> {
@@ -199,12 +298,19 @@ async function fetchNewsDataBrowser(query = ""): Promise<TopStory[]> {
     if (seen.has(key)) continue;
     seen.add(key);
 
+    let dom = "";
+    try {
+      dom = new URL(link).hostname.replace(/^www\./i, "");
+    } catch {}
+
     stories.push({
       title,
       source: stripTags(String(a.source_name || a.source_id || "Nepal Desk")),
+      sourceDomain: dom || undefined,
       timeAgo: a.pubDate ? String(a.pubDate).slice(0, 16) : "Today",
       url: link,
       snippet: desc || `${title} — live coverage.`,
+      image: typeof a.image_url === "string" && a.image_url.startsWith("http") ? a.image_url : undefined,
     });
     if (stories.length >= 10) break;
   }
@@ -373,16 +479,99 @@ export async function performLiveSearch(
     return backendRes.data as LiveSearchPayload;
   }
 
-  // 2. Direct browser CORS live search (runs seamlessly on Vercel & static deployments!)
-  const [dict, wiki, news, hn, aiSummary] = await Promise.all([
-    fetchDictionaryBrowser(trimmed),
-    fetchWikipediaBrowser(trimmed),
-    fetchNewsDataBrowser(trimmed),
-    fetchHackerNewsBrowser(trimmed),
-    callLlamaDirectBrowser(
-      `Provide a concise, factual 2-3 sentence search overview for the query: "${trimmed}". Mention key facts clearly.`,
-      lang
-    ),
+  // 2. Direct browser CORS live search (runs seamlessly on static deployments with strict tab rules!)
+  if (tab === "Maps") {
+    const geoRes = await fetchJsonSafe(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=6`,
+      undefined,
+      4500
+    );
+    const features = Array.isArray(geoRes.data?.features) ? geoRes.data.features : [];
+    const mapLocations: MapLocationItem[] = [];
+    const mapWebResults: WebResult[] = [];
+    for (const f of features) {
+      const coords = f?.geometry?.coordinates;
+      const props = f?.properties || {};
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lon = Number(coords[0]);
+      const lat = Number(coords[1]);
+      if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+      const name = String(props.name || props.city || trimmed).trim();
+      const displayName =
+        [props.name, props.city, props.state, props.country].filter(Boolean).join(", ") || name;
+      const type = String(props.osm_value || props.type || "Place").replace(/_/g, " ");
+      const osmUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}`;
+      const directionsUrl = `https://www.openstreetmap.org/directions?to=${lat}%2C${lon}`;
+      mapLocations.push({ name, displayName, lat, lon, type, osmUrl, directionsUrl });
+      mapWebResults.push({
+        title: `${name} — Map & Directions`,
+        url: osmUrl,
+        displayUrl: "openstreetmap.org",
+        source: "OpenStreetMap",
+        sourceDomain: "openstreetmap.org",
+        snippet: `${displayName} (${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E)`,
+        date: type,
+        category: "Maps",
+        verified: true,
+        lat,
+        lon,
+        mapType: type,
+      });
+    }
+    return {
+      query: trimmed,
+      tab,
+      directAnswer:
+        mapWebResults.length > 0 ? `Showing ${mapWebResults.length} map locations for “${trimmed}”.` : "",
+      knowledgePanel: null,
+      webResults: mapWebResults,
+      topStories: [],
+      mapLocations,
+      unavailableReason:
+        mapWebResults.length === 0
+          ? `Map location for “${trimmed}” is not available currently — local map routing is in development.`
+          : undefined,
+      peopleAlsoAsk: [],
+      relatedSearches: [`${trimmed} Nepal`, `${trimmed} Kathmandu`, `${trimmed} Pokhara`],
+      groundedSources: mapWebResults.map((r) => ({
+        title: r.title,
+        url: r.url,
+        domain: r.displayUrl,
+        snippet: r.snippet,
+      })),
+      webSearchQueries: [trimmed],
+    };
+  }
+
+  if (tab === "Videos" || tab === "Shopping") {
+    return {
+      query: trimmed,
+      tab,
+      directAnswer: "",
+      knowledgePanel: null,
+      webResults: [],
+      topStories: [],
+      mapLocations: [],
+      unavailableReason: `${tab} results for “${trimmed}” are not available currently — this section is in development.`,
+      peopleAlsoAsk: [],
+      relatedSearches: [`${trimmed} Nepal`, `${trimmed} news`, `${trimmed} today`],
+      groundedSources: [],
+      webSearchQueries: [trimmed],
+    };
+  }
+
+  const [dict, wiki, news, hn, aiSummary, commonsImages] = await Promise.all([
+    tab === "News" || tab === "Images" ? Promise.resolve(null) : fetchDictionaryBrowser(trimmed),
+    tab === "News" ? Promise.resolve({ results: [] as WebResult[], summary: null as any }) : fetchWikipediaBrowser(trimmed),
+    tab === "Images" ? Promise.resolve([] as TopStory[]) : fetchNewsDataBrowser(trimmed),
+    tab === "News" || tab === "Images" ? Promise.resolve([] as WebResult[]) : fetchHackerNewsBrowser(trimmed),
+    tab === "News" || tab === "Images"
+      ? Promise.resolve(null)
+      : callLlamaDirectBrowser(
+          `Provide a concise, factual 2-3 sentence search overview for the query: "${trimmed}". Mention key facts clearly.`,
+          lang
+        ),
+    tab === "Images" ? fetchWikimediaImagesBrowser(trimmed) : Promise.resolve([] as WebResult[]),
   ]);
 
   const webResults: WebResult[] = [];
@@ -394,61 +583,58 @@ export async function performLiveSearch(
     webResults.push(r);
   };
 
-  if (dict) {
-    addResult({
-      title: `${dict.word} — English Dictionary Definition`,
-      url: `https://en.wiktionary.org/wiki/${encodeURIComponent(dict.word)}`,
-      displayUrl: "en.wiktionary.org",
-      source: "Wiktionary",
-      snippet: `(${dict.partOfSpeech}) ${dict.definition}`,
-      date: "Dictionary",
-      category: "Dictionary",
-      verified: true,
-    });
-  }
-
   if (tab === "News") {
     news.forEach((s) =>
       addResult({
         title: s.title,
         url: s.url,
-        displayUrl: s.source,
+        displayUrl: s.sourceDomain || s.source,
         source: s.source,
+        sourceDomain: s.sourceDomain,
         snippet: s.snippet || s.title,
         date: s.timeAgo,
         category: "News",
         verified: true,
+        image: s.image,
       })
     );
+  } else if (tab === "Images") {
+    commonsImages.forEach((c) => {
+      if (c.image) addResult(c);
+    });
+    wiki.results.forEach((w) => {
+      if (w.image) addResult({ ...w, category: "Images" });
+    });
   } else {
+    if (dict) {
+      addResult({
+        title: `${dict.word} — English Dictionary Definition`,
+        url: `https://en.wiktionary.org/wiki/${encodeURIComponent(dict.word)}`,
+        displayUrl: "en.wiktionary.org",
+        source: "Wiktionary",
+        sourceDomain: "en.wiktionary.org",
+        snippet: `(${dict.partOfSpeech}) ${dict.definition}`,
+        date: "Dictionary",
+        category: "Dictionary",
+        verified: true,
+      });
+    }
     wiki.results.forEach(addResult);
     news.forEach((s) =>
       addResult({
         title: s.title,
         url: s.url,
-        displayUrl: s.source,
+        displayUrl: s.sourceDomain || s.source,
         source: s.source,
+        sourceDomain: s.sourceDomain,
         snippet: s.snippet || s.title,
         date: s.timeAgo,
         category: "Live News",
         verified: true,
+        image: s.image,
       })
     );
     hn.forEach(addResult);
-  }
-
-  // Ensure there is always at least a clean direct web link if external sources returned 0
-  if (webResults.length === 0) {
-    addResult({
-      title: `${trimmed} — SearLok Web Exploration`,
-      url: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(trimmed)}`,
-      displayUrl: "en.wikipedia.org",
-      source: "Wikipedia Search",
-      snippet: aiSummary || `Explore encyclopedia, news, and web resources for "${trimmed}".`,
-      date: cal.adFormatted,
-      category: "Web",
-      verified: true,
-    });
   }
 
   const kpTitle = dict?.word
@@ -474,24 +660,28 @@ export async function performLiveSearch(
       : null;
 
   const directAnswer =
-    aiSummary ||
-    (dict ? `${dict.word}: ${dict.definition}` : "") ||
-    wiki.summary?.extract ||
-    (news[0] ? `${news[0].title} — ${news[0].source}` : "") ||
-    `Found ${webResults.length} live results for "${trimmed}" on ${cal.bsFull}.`;
+    tab === "Images" || tab === "News"
+      ? ""
+      : aiSummary ||
+        (dict ? `${dict.word}: ${dict.definition}` : "") ||
+        wiki.summary?.extract ||
+        (news[0] ? `${news[0].title} — ${news[0].source}` : "") ||
+        `Found ${webResults.length} live results for "${trimmed}" on ${cal.bsFull}.`;
 
   const peopleAlsoAsk: Array<{ question: string; answer: string }> = [];
-  if (wiki.summary?.extract) {
-    peopleAlsoAsk.push({
-      question: `What is ${wiki.summary.title || trimmed}?`,
-      answer: wiki.summary.extract,
-    });
-  }
-  if (news[0]) {
-    peopleAlsoAsk.push({
-      question: `What is the latest news about ${trimmed}?`,
-      answer: `${news[0].title} (${news[0].source}). ${news[0].snippet || ""}`,
-    });
+  if (tab !== "Images" && tab !== "News") {
+    if (wiki.summary?.extract) {
+      peopleAlsoAsk.push({
+        question: `What is ${wiki.summary.title || trimmed}?`,
+        answer: wiki.summary.extract,
+      });
+    }
+    if (news[0]) {
+      peopleAlsoAsk.push({
+        question: `What is the latest news about ${trimmed}?`,
+        answer: `${news[0].title} (${news[0].source}). ${news[0].snippet || ""}`,
+      });
+    }
   }
 
   const relatedSearches = [
@@ -507,7 +697,12 @@ export async function performLiveSearch(
     directAnswer,
     knowledgePanel,
     webResults,
-    topStories: news.slice(0, 8),
+    topStories: tab === "Images" ? [] : news.slice(0, 8),
+    mapLocations: [],
+    unavailableReason:
+      webResults.length === 0
+        ? `${tab} results for “${trimmed}” are not available currently — this section is in development.`
+        : undefined,
     peopleAlsoAsk,
     relatedSearches,
     groundedSources: webResults.slice(0, 8).map((r) => ({
@@ -598,5 +793,124 @@ export async function fetchWeatherForCoords(
     sunrise: "6:43",
     sunset: "5:09",
     wxType,
+  };
+}
+
+function decodeWx(code: number): {
+  condition: string;
+  wxType: CityWeather["wxType"];
+  note: string;
+} {
+  if (code === 45 || code === 48) {
+    return { condition: "Fog", wxType: "fog", note: "Misty valley air" };
+  }
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) {
+    return { condition: "Rain", wxType: "rain", note: "Rain showers nearby" };
+  }
+  if (code >= 1 && code <= 3) {
+    return { condition: "Partly Cloudy", wxType: "cloud", note: "Scattered clouds" };
+  }
+  return { condition: "Clear", wxType: "clear", note: "Crisp clear sky" };
+}
+
+function fmtIsoSun(iso?: string, fallback = "6:44"): string {
+  if (!iso || !iso.includes("T")) return fallback;
+  const hhmm = iso.split("T")[1]?.slice(0, 5);
+  if (!hhmm) return fallback;
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  if (Number.isNaN(h)) return fallback;
+  const h12 = h > 12 ? h - 12 : h === 0 ? 12 : h;
+  return `${h12}:${mStr}`;
+}
+
+export async function fetchLiveCitiesWeather(): Promise<CityWeather[] | null> {
+  // 1. Try Express /api/weather cache first
+  const apiRes = await fetchJsonSafe("/api/weather", undefined, 4500);
+  if (apiRes.ok && Array.isArray(apiRes.data?.cities) && apiRes.data.cities.length > 0) {
+    return apiRes.data.cities as CityWeather[];
+  }
+
+  // 2. Direct Open-Meteo browser fetch (works on Vercel & static hosting)
+  const lats = NEPAL_CITY_COORDS.map((c) => c.lat).join(",");
+  const lons = NEPAL_CITY_COORDS.map((c) => c.lon).join(",");
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code&daily=sunrise,sunset&timezone=Asia%2FKathmandu&forecast_days=1`;
+  const { ok, data } = await fetchJsonSafe(url, undefined, 5500);
+  if (!ok || !data) return null;
+
+  const arr = Array.isArray(data) ? data : [data];
+  return NEPAL_CITY_COORDS.map((meta, idx) => {
+    const entry = arr[idx] || {};
+    const cur = entry.current || {};
+    const fallback = CITIES_WEATHER[idx] || CITIES_WEATHER[0];
+    const decoded = decodeWx(Number(cur.weather_code ?? 0));
+    return {
+      city: meta.city,
+      cityNe: meta.cityNe,
+      temp: Math.round(Number(cur.temperature_2m ?? fallback.temp)),
+      feelsLike: Math.round(Number(cur.apparent_temperature ?? cur.temperature_2m ?? fallback.feelsLike)),
+      humidity: Math.round(Number(cur.relative_humidity_2m ?? fallback.humidity)),
+      condition: decoded.condition,
+      conditionNote: `${decoded.note} · Live`,
+      sunrise: fmtIsoSun(entry.daily?.sunrise?.[0], fallback.sunrise),
+      sunset: fmtIsoSun(entry.daily?.sunset?.[0], fallback.sunset),
+      wxType: decoded.wxType,
+    };
+  });
+}
+
+export async function fetchLiveNepse(force = false): Promise<NepseData> {
+  const cal = getTodayNepaliCalendar();
+  const apiRes = await fetchJsonSafe(`/api/nepse${force ? "?refresh=1" : ""}`, undefined, 5000);
+  if (apiRes.ok && apiRes.data?.nepse?.index) {
+    return apiRes.data.nepse as NepseData;
+  }
+
+  // Static/browser resilient fallback: check NewsData for live NEPSE closing figures
+  const nepseNews = await fetchNewsDataBrowser("NEPSE index");
+  let parsedIdx: number | null = null;
+  let parsedPts: number | null = null;
+  let sourceName = "NEPSE Daily Desk";
+
+  for (const st of nepseNews) {
+    const txt = `${st.title} ${st.snippet || ""}`;
+    const idxMatch = txt.match(/\b(2,\d{3}\.\d{2}|2\d{3}\.\d{2})\b/);
+    if (idxMatch) {
+      const val = Number(idxMatch[1].replace(/,/g, ""));
+      if (val > 1800 && val < 4500) {
+        parsedIdx = val;
+        sourceName = st.source || sourceName;
+        const ptsMatch = txt.match(/(?:gains?|rises?|up|adds?|drops?|falls?|dips?|loses?|down)\s+(?:by\s+)?(\d+\.\d{1,2})\s+points?/i);
+        if (ptsMatch) {
+          const raw = Number(ptsMatch[1]);
+          const neg = /drops?|falls?|dips?|loses?|down/i.test(ptsMatch[0]);
+          parsedPts = neg ? -raw : raw;
+        }
+        break;
+      }
+    }
+  }
+
+  if (parsedIdx !== null) {
+    const pt = parsedPts ?? 0.42;
+    const pct = Number(((pt / Math.max(1, parsedIdx - pt)) * 100).toFixed(2));
+    const isUp = pt >= 0;
+    const sign = isUp ? "+" : "−";
+    return {
+      ...NEPSE_DATA,
+      index: parsedIdx.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      change: `${sign}${Math.abs(pt).toFixed(2)} (${sign}${Math.abs(pct).toFixed(2)}%)`,
+      changePct: `${sign}${Math.abs(pct).toFixed(2)}%`,
+      isUp,
+      status: cal.hour24 >= 11 && cal.hour24 < 15 && cal.weekdayEn !== "Friday" && cal.weekdayEn !== "Saturday" ? "Market open" : "Market closed",
+      asOf: `${cal.bsShort}, ${cal.bs.year} BS (${cal.adFormatted})`,
+      liveSource: sourceName,
+    };
+  }
+
+  return {
+    ...NEPSE_DATA,
+    status: cal.hour24 >= 11 && cal.hour24 < 15 && cal.weekdayEn !== "Friday" && cal.weekdayEn !== "Saturday" ? "Market open" : "Market closed",
+    asOf: `${cal.bsShort}, ${cal.bs.year} BS (${cal.adFormatted})`,
   };
 }

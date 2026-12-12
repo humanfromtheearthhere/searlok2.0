@@ -5,6 +5,7 @@ import {
   Calendar,
   TrendingUp,
   CloudSun,
+  SquarePlay,
   Clapperboard,
   Sparkles,
   ChevronRight,
@@ -25,6 +26,8 @@ import {
   Sun,
   Moon,
   Cloud,
+  X,
+  PanelLeftOpen,
 } from "lucide-react";
 import {
   COPY,
@@ -32,7 +35,7 @@ import {
   CityWeather,
   QUICK_RATES,
   EXPLORE_CARDS,
-  NEPSE_DATA,
+  NepseData,
   SURGING_NEWS,
   SERVICES_GRID,
   HOROSCOPE_SIGNS,
@@ -40,7 +43,8 @@ import {
   SurgingStory,
   SkyPeriod,
 } from "../data/niguroData";
-import { NepalFlagIcon, PUNTE_LOGO_SRC } from "./NiguroLogo";
+import { SEARLOK_LOGO_SRC, PUNTE_LOGO_SRC, PUNTE_AI_LOGO_SRC } from "./NiguroLogo";
+import { NepalTopMountains } from "./NepalHeritageArt";
 import {
   useLiveNepalCalendar,
   buildBsMonthCalendar,
@@ -51,7 +55,11 @@ import {
 interface DiscoverPortalProps {
   lang: LangCode;
   selectedCity: CityWeather;
+  nepseData: NepseData;
   visibleSections: Record<string, boolean>;
+  sidebarOpen: boolean;
+  onCloseSidebar: () => void;
+  onOpenSidebar: () => void;
   onOpenCustomize: () => void;
   onOpenWeatherPicker: () => void;
   onOpenBhotu: (prompt?: string) => void;
@@ -70,7 +78,11 @@ const PUNTE_LINES = [
 export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
   lang,
   selectedCity,
+  nepseData,
   visibleSections,
+  sidebarOpen,
+  onCloseSidebar,
+  onOpenSidebar,
   onOpenCustomize,
   onOpenWeatherPicker,
   onOpenBhotu,
@@ -143,57 +155,95 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
       : CloudFog;
 
   return (
-    <div className="relative flex">
-      {/* Desktop Left Icon Rail */}
-      <aside
-        aria-label="Quick navigation"
-        className="hidden xl:flex fixed left-0 top-[56px] bottom-0 w-[64px] bg-[var(--ng-card)] border-r border-[var(--ng-line)] flex-col items-center py-4 gap-1.5 z-20"
-      >
-        {[
-          { label: "Home", Icon: Home, active: true, action: () => {} },
-          { label: "Search", Icon: Search, action: () => onSwitchSpace("search") },
-          { label: "News", Icon: Newspaper, action: () => onSelectStory(SURGING_NEWS[0]) },
-          { label: "Patro", Icon: Calendar, action: () => onOpenTool("patro") },
-          { label: "NEPSE", Icon: TrendingUp, action: () => onOpenTool("nepse") },
-          { label: "Weather", Icon: CloudSun, action: onOpenWeatherPicker },
-          { label: "Cinema", Icon: Clapperboard, action: () => onOpenTool("cinema") },
-        ].map(({ label, Icon, active, action }) => (
+    <div className="relative flex overflow-x-clip">
+      <NepalTopMountains subtle />
+
+      {/* Desktop Left Icon Rail (Closeable) */}
+      {sidebarOpen ? (
+        <aside
+          aria-label="Quick navigation"
+          className="hidden xl:flex fixed left-0 top-[56px] bottom-0 w-[72px] bg-[#fff4f5] dark:bg-[var(--ng-card)] border-r border-[#f8dce0] dark:border-[var(--ng-line)] flex-col items-center pt-2 gap-1 z-20 overflow-y-auto overflow-x-hidden"
+        >
           <button
-            key={label}
             type="button"
-            onClick={action}
-            title={label}
-            className={`w-12 py-2 rounded-xl flex flex-col items-center gap-1 transition-colors cursor-pointer ${
-              active
-                ? "bg-[var(--ng-tile)] text-[var(--ng-brand)]"
-                : "text-[var(--ng-sub)] hover:bg-[var(--ng-fill)] hover:text-[var(--ng-ink-strong)]"
-            }`}
+            onClick={onCloseSidebar}
+            title="Close sidebar"
+            aria-label="Close sidebar"
+            className="self-end mr-1.5 w-6 h-6 rounded-full hover:bg-white dark:hover:bg-[var(--ng-fill)] text-[var(--ng-sub)] hover:text-[var(--ng-brand)] grid place-items-center transition-colors cursor-pointer shrink-0"
           >
-            <Icon className="w-[18px] h-[18px]" />
-            <span className="text-[10px] font-semibold leading-none">{label}</span>
+            <X className="w-3.5 h-3.5" />
           </button>
-        ))}
 
-        <div className="w-7 h-px bg-[var(--ng-line)] my-1.5" />
+          {[
+            { label: "Home", Icon: Home, active: true, action: () => {} },
+            { label: "Search", Icon: Search, action: () => onSwitchSpace("search") },
+            { label: "News", Icon: Newspaper, action: () => onSelectStory(SURGING_NEWS[0]) },
+            { label: "Patro", Icon: Calendar, action: () => onOpenTool("patro") },
+            { label: "NEPSE", Icon: TrendingUp, action: () => onOpenTool("nepse") },
+            { label: "Weather", Icon: CloudSun, action: onOpenWeatherPicker },
+            { label: "Videos", Icon: SquarePlay, action: () => onOpenTool("cinema") },
+          ].map(({ label, Icon, active, action }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={action}
+              title={label}
+              className={`w-14 py-2 rounded-2xl flex flex-col items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                active
+                  ? "bg-[#ffdadd] dark:bg-[var(--ng-brand)]/20 text-[#e10a17] dark:text-[#ff5964]"
+                  : "text-[#374151] dark:text-[var(--ng-sub)] hover:bg-white/80 dark:hover:bg-[var(--ng-fill)] hover:text-[#111827] dark:hover:text-[var(--ng-ink-strong)]"
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              <span className="text-[10.5px] font-semibold leading-none">{label}</span>
+            </button>
+          ))}
 
+          <div className="w-8 h-px bg-[#f3ccd1] dark:bg-[var(--ng-line)] my-1 shrink-0" />
+
+          <button
+            type="button"
+            onClick={() => onOpenBhotu()}
+            title="PUNTE (पुन्टे)"
+            className="w-14 py-2 rounded-2xl flex flex-col items-center gap-1 text-[var(--ng-brand)] bg-white/80 dark:bg-[var(--ng-brand)]/10 hover:bg-white dark:hover:bg-[var(--ng-brand)]/15 transition-colors cursor-pointer shrink-0 shadow-2xs"
+          >
+            <img
+              src={PUNTE_AI_LOGO_SRC}
+              alt="PUNTE (पुन्टे)"
+              loading="eager"
+              decoding="sync"
+              referrerPolicy="no-referrer"
+              className="w-6 h-6 rounded-full object-contain p-0.5 bg-white"
+            />
+            <span className="text-[10.5px] font-bold leading-none">Punte</span>
+          </button>
+
+          <div className="mt-auto w-full pt-2 pointer-events-none select-none">
+            <img
+              src="/assets/fast/sidebar-temple.webp"
+              alt="Nepalese temple"
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="w-full h-auto block object-contain opacity-95 dark:opacity-80"
+            />
+          </div>
+        </aside>
+      ) : (
         <button
           type="button"
-          onClick={() => onOpenBhotu()}
-          title="PUNTE (पुन्टे)"
-          className="w-12 py-2 rounded-xl flex flex-col items-center gap-1 text-[var(--ng-brand)] bg-[var(--ng-brand)]/10 hover:bg-[var(--ng-brand)]/15 transition-colors cursor-pointer"
+          onClick={onOpenSidebar}
+          title="Open sidebar"
+          aria-label="Open sidebar"
+          className="hidden xl:inline-flex fixed left-3 top-[72px] z-20 items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--ng-card)] border border-[var(--ng-line)] shadow-md text-xs font-bold text-[var(--ng-ink-strong)] hover:text-[var(--ng-brand)] cursor-pointer transition-colors"
         >
-          <img
-            src={PUNTE_LOGO_SRC}
-            alt="PUNTE (पुन्टे)"
-            referrerPolicy="no-referrer"
-            className="w-6 h-6 rounded-full object-cover"
-          />
-          <span className="text-[10px] font-bold leading-none">Punte</span>
+          <PanelLeftOpen className="w-4 h-4 text-[var(--ng-brand)]" />
+          <span>Sidebar</span>
         </button>
-      </aside>
+      )}
 
       {/* Main 3-Column Portal Container */}
-      <div className="flex-1 xl:pl-[64px]">
+      <div className={`relative z-10 flex-1 ${sidebarOpen ? "xl:pl-[72px]" : ""}`}>
         <div className="max-w-[1320px] mx-auto px-3 sm:px-5 pt-6 pb-10 grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_310px] gap-5 items-start">
           {/* Left Panel */}
           <aside className="hidden lg:block sticky top-[76px]">
@@ -361,12 +411,22 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                           Sunrise {selectedCity.sunrise} · Sunset {selectedCity.sunset}
                         </p>
                       </div>
-                      <img
-                        src={PUNTE_LOGO_SRC}
-                        alt="PUNTE (पुन्टे)"
-                        referrerPolicy="no-referrer"
-                        className="w-14 h-14 rounded-full object-cover ring-2 ring-white/30 shadow-md bg-white"
-                      />
+                      <button
+                        type="button"
+                        onClick={() => onOpenBhotu()}
+                        title="Ask PUNTE (पुन्टे) AI"
+                        aria-label="Ask PUNTE AI"
+                        className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-white/40 shadow-md bg-white p-1.5 hover:scale-105 transition-transform cursor-pointer shrink-0"
+                      >
+                        <img
+                          src={PUNTE_AI_LOGO_SRC}
+                          alt="PUNTE AI"
+                          loading="eager"
+                          decoding="sync"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -399,12 +459,29 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                       <span className="text-[11px] font-medium text-[var(--ng-faint)]">NPT</span>
                     </p>
 
-                    <div className="mt-3 rounded-xl bg-[var(--ng-brand)]/8 border border-[var(--ng-brand)]/25 p-2.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ng-brand)]">
-                        <Sparkles className="w-3 h-3 shrink-0" />
-                        <span>{lang === "ne" ? "आजको विशेष" : "Special Today"}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenBhotu(
+                          `Tell me about today's special event: ${cal.specialToday.title} (${cal.bsFull})`
+                        )
+                      }
+                      className="mt-3 w-full text-left rounded-xl bg-[var(--ng-brand)]/8 hover:bg-[var(--ng-brand)]/14 border border-[var(--ng-brand)]/25 p-2.5 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ng-brand)]">
+                          <img
+                            src={PUNTE_AI_LOGO_SRC}
+                            alt="SearLok AI"
+                            loading="eager"
+                            decoding="sync"
+                            className="w-4 h-4 rounded-full object-contain bg-white p-[1px] shrink-0"
+                          />
+                          <span>{lang === "ne" ? "आजको विशेष" : "Special Today"}</span>
+                        </div>
+                        <span className="text-[10px] font-bold text-[var(--ng-brand)]">Ask AI →</span>
                       </div>
-                      <p className="text-xs font-extrabold text-[var(--ng-ink-strong)] mt-0.5">
+                      <p className="text-xs font-extrabold text-[var(--ng-ink-strong)] mt-1">
                         {lang === "ne" ? cal.specialToday.titleNe : cal.specialToday.title}
                       </p>
                       <p className="text-[11px] text-[var(--ng-sub)] mt-0.5 leading-snug">
@@ -412,7 +489,7 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                           ? cal.specialToday.descriptionNe
                           : cal.specialToday.description}
                       </p>
-                    </div>
+                    </button>
                   </div>
 
                   <button
@@ -549,36 +626,52 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
               aria-label="Quick market and fuel rates"
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"
             >
-              {QUICK_RATES.map((tile) => (
-                <button
-                  key={tile.id}
-                  type="button"
-                  role="listitem"
-                  onClick={() => onOpenTool(tile.targetTool)}
-                  className="rounded-[12px] bg-[var(--ng-card)] p-3.5 text-left hover:ring-1 hover:ring-[var(--ng-brand)]/40 transition-all cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ng-sub)]">
-                    {tile.id === "nepse" ? (
-                      <TrendingUp className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
-                    ) : tile.id === "gold" ? (
-                      <Gem className="w-3.5 h-3.5 text-amber-500" />
-                    ) : (
-                      <Fuel className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
-                    )}
-                    <span>{lang === "ne" ? tile.labelNe : tile.label}</span>
-                  </span>
-                  <b className="block text-base font-extrabold text-[var(--ng-ink-strong)] mt-1 tabular-nums">
-                    {tile.value}
-                  </b>
-                  <span
-                    className={`block text-[11px] font-semibold mt-0.5 tabular-nums ${
-                      tile.isUp ? "text-[var(--ng-up)]" : "text-[var(--ng-faint)]"
-                    }`}
+              {QUICK_RATES.map((tile) => {
+                const isNepseTile = tile.id === "nepse";
+                const tileValue = isNepseTile ? nepseData.index : tile.value;
+                const tileSub = isNepseTile
+                  ? `${nepseData.isUp ? "▲" : "▼"} ${nepseData.change}`
+                  : lang === "ne"
+                  ? tile.subNe
+                  : tile.sub;
+                const tileUp = isNepseTile ? nepseData.isUp : tile.isUp;
+                const tileDown = isNepseTile && !nepseData.isUp;
+
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    role="listitem"
+                    onClick={() => onOpenTool(tile.targetTool)}
+                    className="rounded-[12px] bg-[var(--ng-card)] p-3.5 text-left hover:ring-1 hover:ring-[var(--ng-brand)]/40 transition-all cursor-pointer"
                   >
-                    {lang === "ne" ? tile.subNe : tile.sub}
-                  </span>
-                </button>
-              ))}
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ng-sub)]">
+                      {tile.id === "nepse" ? (
+                        <TrendingUp className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
+                      ) : tile.id === "gold" ? (
+                        <Gem className="w-3.5 h-3.5 text-amber-500" />
+                      ) : (
+                        <Fuel className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
+                      )}
+                      <span>{lang === "ne" ? tile.labelNe : tile.label}</span>
+                    </span>
+                    <b className="block text-base font-extrabold text-[var(--ng-ink-strong)] mt-1 tabular-nums">
+                      {tileValue}
+                    </b>
+                    <span
+                      className={`block text-[11px] font-semibold mt-0.5 tabular-nums ${
+                        tileUp
+                          ? "text-[var(--ng-up)]"
+                          : tileDown
+                          ? "text-[var(--ng-red)]"
+                          : "text-[var(--ng-faint)]"
+                      }`}
+                    >
+                      {tileSub}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             {/* 3. INTRODUCTION CARD ("Made in Nepal" + Peeking Bhotu + Explore SearLok) */}
@@ -610,7 +703,13 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
 
                   <div className="self-center">
                     <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full bg-[var(--ng-card)] text-[var(--ng-ink-strong)] text-xs font-bold">
-                      <NepalFlagIcon className="w-3 h-3.5" />
+                      <img
+                        src={SEARLOK_LOGO_SRC}
+                        alt="SearLok"
+                        loading="eager"
+                        decoding="sync"
+                        className="w-3.5 h-3.5 rounded-full object-cover"
+                      />
                       <span>{t.madeInNepal}</span>
                     </span>
                     <h2
@@ -636,7 +735,11 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                         onClick={() => onOpenBhotu()}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--ng-card)] hover:bg-[var(--ng-fill-2)] text-[var(--ng-ink-strong)] text-xs font-bold transition-colors cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[var(--ng-brand)]" />
+                        <img
+                          src={PUNTE_AI_LOGO_SRC}
+                          alt="PUNTE AI"
+                          className="w-4 h-4 rounded-full object-contain p-[1px] bg-white shrink-0"
+                        />
                         <span>{t.askBhotu}</span>
                       </button>
                     </div>
@@ -789,23 +892,27 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                     <span className="text-xs font-semibold text-[var(--ng-sub)]">NEPSE Index</span>
                     <div className="flex items-baseline gap-2.5 mt-0.5">
                       <span className="text-2xl sm:text-3xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
-                        {NEPSE_DATA.index}
+                        {nepseData.index}
                       </span>
-                      <span className="text-xs sm:text-sm font-bold text-[var(--ng-up)] tabular-nums">
-                        ▲ {NEPSE_DATA.change}
+                      <span
+                        className={`text-xs sm:text-sm font-bold tabular-nums ${
+                          nepseData.isUp ? "text-[var(--ng-up)]" : "text-[var(--ng-red)]"
+                        }`}
+                      >
+                        {nepseData.isUp ? "▲" : "▼"} {nepseData.change}
                       </span>
                     </div>
                   </div>
                   <div className="text-right text-xs">
                     <span className="block font-bold text-[var(--ng-ink-strong)]">
-                      {NEPSE_DATA.status}
+                      {nepseData.status}
                     </span>
-                    <span className="block text-[var(--ng-sub)]">{NEPSE_DATA.asOf}</span>
+                    <span className="block text-[var(--ng-sub)]">{nepseData.asOf}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
-                  {NEPSE_DATA.stats.map((st) => (
+                  {nepseData.stats.map((st) => (
                     <div key={st.label} className="rounded-lg bg-[var(--ng-fill)] p-2.5">
                       <span className="block text-[11px] text-[var(--ng-sub)]">{st.label}</span>
                       <strong className="block text-sm font-extrabold text-[var(--ng-ink-strong)] mt-0.5 tabular-nums">
@@ -819,26 +926,26 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                   <div className="h-2 rounded-full overflow-hidden flex bg-[var(--ng-fill)]">
                     <div
                       className="bg-[var(--ng-up)]"
-                      style={{ width: `${NEPSE_DATA.breadth.advancedPct}%` }}
+                      style={{ width: `${nepseData.breadth.advancedPct}%` }}
                     />
                     <div
                       className="bg-slate-400"
-                      style={{ width: `${NEPSE_DATA.breadth.unchangedPct}%` }}
+                      style={{ width: `${nepseData.breadth.unchangedPct}%` }}
                     />
                     <div
                       className="bg-[var(--ng-red)]"
-                      style={{ width: `${NEPSE_DATA.breadth.declinedPct}%` }}
+                      style={{ width: `${nepseData.breadth.declinedPct}%` }}
                     />
                   </div>
                   <div className="flex justify-between text-[11px] font-semibold mt-1.5 tabular-nums">
                     <span className="text-[var(--ng-up)]">
-                      {NEPSE_DATA.breadth.advanced} advanced
+                      {nepseData.breadth.advanced} advanced
                     </span>
                     <span className="text-[var(--ng-sub)]">
-                      {NEPSE_DATA.breadth.unchanged} unchanged
+                      {nepseData.breadth.unchanged} unchanged
                     </span>
                     <span className="text-[var(--ng-red)]">
-                      {NEPSE_DATA.breadth.declined} declined
+                      {nepseData.breadth.declined} declined
                     </span>
                   </div>
                 </div>
@@ -871,8 +978,8 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
 
                   <ul className="divide-y divide-[var(--ng-line)]">
                     {(nepseTab === "gainers"
-                      ? NEPSE_DATA.gainers
-                      : NEPSE_DATA.losers
+                      ? nepseData.gainers
+                      : nepseData.losers
                     ).map((row) => (
                       <li key={row.symbol}>
                         <button
@@ -938,8 +1045,10 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-4 items-center">
                   <div className="aspect-[16/10] sm:h-full rounded-xl overflow-hidden bg-[var(--ng-fill)]">
                     <img
-                      src="/src/assets/images/news_kathmandu_morning_1796903141707.jpg"
+                      src="/assets/fast/news_kathmandu_morning.webp"
                       alt="Kathmandu Durbar Square at morning"
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
@@ -1199,8 +1308,10 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
               <div className="px-4 pb-4">
                 <div className="aspect-[16/9] rounded-xl overflow-hidden bg-[var(--ng-fill)] mb-3">
                   <img
-                    src="/src/assets/images/nepse_financial_banner_1796903141680.jpg"
+                    src="/assets/fast/nepse_financial_banner.webp"
                     alt="Kathmandu business district"
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />

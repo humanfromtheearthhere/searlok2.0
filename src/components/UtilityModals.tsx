@@ -16,9 +16,8 @@ import {
   Loader2,
 } from "lucide-react";
 import {
-  CITIES_WEATHER,
   CityWeather,
-  NEPSE_DATA,
+  NepseData,
   QUICK_RATES,
   SurgingStory,
   SERVICES_GRID,
@@ -54,8 +53,10 @@ export type ActiveModalType =
 interface UtilityModalsProps {
   modal: ActiveModalType;
   onClose: () => void;
+  citiesWeather: CityWeather[];
   selectedCity: CityWeather;
   onSelectCity: (city: CityWeather) => void;
+  nepseData: NepseData;
   visibleSections: Record<string, boolean>;
   onToggleSection: (key: string) => void;
   onResetSections: () => void;
@@ -93,8 +94,10 @@ const FOREX_RATES = [
 export const UtilityModals: React.FC<UtilityModalsProps> = ({
   modal,
   onClose,
+  citiesWeather,
   selectedCity,
   onSelectCity,
+  nepseData,
   visibleSections,
   onToggleSection,
   onResetSections,
@@ -288,7 +291,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
               disabled={locating}
               onClick={() => {
                 if (!navigator.geolocation) {
-                  onSelectCity(CITIES_WEATHER[0]);
+                  onSelectCity(citiesWeather[0]);
                   setLocateNote("Geolocation unavailable — set to Kathmandu Valley.");
                   return;
                 }
@@ -309,13 +312,13 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                         )}°N, ${pos.coords.longitude.toFixed(2)}°E)`
                       );
                     } else {
-                      onSelectCity(CITIES_WEATHER[0]);
+                      onSelectCity(citiesWeather[0]);
                       setLocateNote("Could not fetch live weather — showing Kathmandu.");
                     }
                   },
                   () => {
                     setLocating(false);
-                    onSelectCity(CITIES_WEATHER[0]);
+                    onSelectCity(citiesWeather[0]);
                     setLocateNote("Location permission denied — set to Kathmandu Valley.");
                   },
                   { timeout: 6000 }
@@ -338,7 +341,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             )}
 
             <ul className="divide-y divide-[var(--ng-line)]">
-              {CITIES_WEATHER.map((c) => {
+              {citiesWeather.map((c) => {
                 const active = c.city === selectedCity.city;
                 return (
                   <li key={c.city}>
@@ -552,11 +555,17 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs font-semibold text-[var(--ng-brand)]">
-                  Nepal Stock Exchange
+                  Nepal Stock Exchange · {nepseData.asOf}
                 </span>
                 <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
-                  NEPSE {NEPSE_DATA.index}{" "}
-                  <span className="text-sm text-[var(--ng-up)]">▲ {NEPSE_DATA.change}</span>
+                  NEPSE {nepseData.index}{" "}
+                  <span
+                    className={`text-sm ${
+                      nepseData.isUp ? "text-[var(--ng-up)]" : "text-[var(--ng-red)]"
+                    }`}
+                  >
+                    {nepseData.isUp ? "▲" : "▼"} {nepseData.change}
+                  </span>
                 </h2>
               </div>
               <button
@@ -569,7 +578,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              {NEPSE_DATA.stats.map((s) => (
+              {nepseData.stats.map((s) => (
                 <div key={s.label} className="rounded-xl bg-[var(--ng-fill)] p-3">
                   <span className="text-xs text-[var(--ng-sub)]">{s.label}</span>
                   <b className="block text-sm font-extrabold text-[var(--ng-ink-strong)] tabular-nums mt-0.5">
@@ -584,7 +593,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                 Top Gainers
               </h3>
               <div className="space-y-1.5">
-                {NEPSE_DATA.gainers.map((g) => (
+                {nepseData.gainers.map((g) => (
                   <div
                     key={g.symbol}
                     className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--ng-fill)]/60 text-xs tabular-nums"
@@ -608,7 +617,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                 Top Losers
               </h3>
               <div className="space-y-1.5">
-                {NEPSE_DATA.losers.map((l) => (
+                {nepseData.losers.map((l) => (
                   <div
                     key={l.symbol}
                     className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--ng-fill)]/60 text-xs tabular-nums"

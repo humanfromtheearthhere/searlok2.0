@@ -15,6 +15,24 @@ export interface CityWeather {
   wxType: "fog" | "clear" | "cloud" | "rain";
 }
 
+export const NEPAL_CITY_COORDS: Array<{
+  city: string;
+  cityNe: string;
+  lat: number;
+  lon: number;
+}> = [
+  { city: "Kathmandu", cityNe: "काठमाडौँ", lat: 27.7172, lon: 85.324 },
+  { city: "Pokhara", cityNe: "पोखरा", lat: 28.2096, lon: 83.9856 },
+  { city: "Biratnagar", cityNe: "विराटनगर", lat: 26.4525, lon: 87.2718 },
+  { city: "Bharatpur", cityNe: "भरतपुर", lat: 27.6833, lon: 84.4333 },
+  { city: "Butwal", cityNe: "बुटवल", lat: 27.7006, lon: 83.4484 },
+  { city: "Dharan", cityNe: "धरान", lat: 26.8142, lon: 87.2797 },
+  { city: "Nepalgunj", cityNe: "नेपालगञ्ज", lat: 28.05, lon: 81.6167 },
+  { city: "Janakpur", cityNe: "जनकपुर", lat: 26.7288, lon: 85.926 },
+  { city: "Birgunj", cityNe: "वीरगञ्ज", lat: 27.0104, lon: 84.877 },
+  { city: "Hetauda", cityNe: "हेटौँडा", lat: 27.4287, lon: 85.0322 },
+];
+
 export const CITIES_WEATHER: CityWeather[] = [
   {
     city: "Kathmandu",
@@ -198,11 +216,43 @@ export const QUICK_RATES: QuickRateTile[] = [
   },
 ];
 
-export const NEPSE_DATA = {
+export interface NepseMover {
+  rank: number;
+  symbol: string;
+  name: string;
+  ltp: string;
+  pct: string;
+}
+
+export interface NepseData {
+  index: string;
+  change: string;
+  changePct: string;
+  isUp: boolean;
+  status: string;
+  asOf: string;
+  liveSource?: string;
+  stats: Array<{ label: string; value: string; icon: string }>;
+  breadth: {
+    advanced: number;
+    unchanged: number;
+    declined: number;
+    advancedPct: number;
+    unchangedPct: number;
+    declinedPct: number;
+  };
+  gainers: NepseMover[];
+  losers: NepseMover[];
+}
+
+export const NEPSE_DATA: NepseData = {
   index: "2,601.35",
   change: "+0.42 (+0.01%)",
+  changePct: "+0.01%",
+  isUp: true,
   status: "Market closed",
   asOf: "Latest Market Close",
+  liveSource: "NEPSE Snapshot",
   stats: [
     { label: "Turnover", value: "Rs 3.65 Arab", icon: "cash" },
     { label: "Shares traded", value: "96.07 Lakh", icon: "chart" },
@@ -310,7 +360,7 @@ export const SURGING_NEWS: SurgingStory[] = [
     title: "Motorcyclist killed after bus hits bike in Gaindakot",
     category: "News",
     stat: "+200% views in 2 hours",
-    image: "/src/assets/images/surge_highway_nepal_1796903145464.jpg",
+    image: "/assets/fast/surge_highway_nepal.webp",
     summary:
       "Local police in Nawalparasi East reported that a passenger bus collided with a motorcycle along the East-West Highway stretch in Gaindakot earlier this week. Traffic was briefly diverted while authorities cleared the roadway and began an investigation.",
     timeAgo: "Recent",
@@ -320,7 +370,7 @@ export const SURGING_NEWS: SurgingStory[] = [
     title: "Finance ministry reshuffles six officials and names new customs chief",
     category: "News",
     stat: "New views in 2 hours",
-    image: "/src/assets/images/surge_singha_durbar_1796903145981.jpg",
+    image: "/assets/fast/surge_singha_durbar.webp",
     summary:
       "The Ministry of Finance has reassigned six joint-secretaries across revenue, customs, and budget oversight divisions in Singha Durbar as part of its mid-fiscal-year administrative streamlining.",
     timeAgo: "2 hours ago",
@@ -330,7 +380,7 @@ export const SURGING_NEWS: SurgingStory[] = [
     title: "Over 10,000 suggestions from seven provinces submitted on school education bill",
     category: "News",
     stat: "New views in 2 hours",
-    image: "/src/assets/images/news_kathmandu_morning_1796903141707.jpg",
+    image: "/assets/fast/news_kathmandu_morning.webp",
     summary:
       "A parliamentary sub-committee compiled more than 10,000 stakeholder recommendations from teachers, local municipalities, and parent associations across all seven provinces regarding teacher tenure and local school governance.",
     timeAgo: "3 hours ago",
@@ -340,7 +390,7 @@ export const SURGING_NEWS: SurgingStory[] = [
     title: "Woman wanted on Interpol red notice arrested in UK and returned to Nepal",
     category: "News",
     stat: "391 views in 4 hours",
-    image: "/src/assets/images/himalayan_cinema_dusk_1796903144532.jpg",
+    image: "/assets/fast/himalayan_cinema_dusk.webp",
     summary:
       "Nepal Police's Interpol National Central Bureau coordinated with UK authorities to repatriate a suspect linked to a cooperative fraud investigation originating in Dharan.",
     timeAgo: "4 hours ago",
