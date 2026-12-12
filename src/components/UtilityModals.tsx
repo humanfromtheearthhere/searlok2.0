@@ -61,7 +61,12 @@ interface UtilityModalsProps {
   onToggleSection: (key: string) => void;
   onResetSections: () => void;
   signedInUser: string | null;
-  onSignIn: (name: string | null) => void;
+  signedInEmail?: string | null;
+  signedInPhoto?: string | null;
+  authLoading?: boolean;
+  authError?: string | null;
+  onGoogleSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
   onOpenTool: (tool: string) => void;
   onOpenBhotu: (prompt?: string) => void;
 }
@@ -102,7 +107,12 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onToggleSection,
   onResetSections,
   signedInUser,
-  onSignIn,
+  signedInEmail,
+  signedInPhoto,
+  authLoading,
+  authError,
+  onGoogleSignIn,
+  onSignOut,
   onOpenTool,
   onOpenBhotu,
 }) => {
@@ -113,7 +123,6 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   const [bsDayInput, setBsDayInput] = useState(cal.bs.day);
   const [romanText, setRomanText] = useState("namaste nepal");
   const [copied, setCopied] = useState(false);
-  const [nameInput, setNameInput] = useState(signedInUser || "");
   const [locateNote, setLocateNote] = useState("");
   const [locating, setLocating] = useState(false);
 
@@ -811,7 +820,9 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                   Customize home
                 </h2>
                 <p className="text-xs text-[var(--ng-sub)]">
-                  Choose what shows in Discover. Saved in this browser.
+                  {signedInUser
+                    ? "Choose what shows in Discover. Synced across devices via your SearLok account."
+                    : "Choose what shows in Discover. Saved in this browser."}
                 </p>
               </div>
               <button
@@ -884,7 +895,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs font-semibold text-[var(--ng-brand)]">
-                  SearLok ID
+                  SearLok ID · Cloud Sync
                 </span>
                 <h2 className="text-lg font-extrabold text-[var(--ng-ink-strong)]">
                   {signedInUser ? `Signed in as ${signedInUser}` : "Sign in to SearLok"}
@@ -900,52 +911,91 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
             </div>
 
             {signedInUser ? (
-              <div className="space-y-3">
-                <p className="text-sm text-[var(--ng-sub)]">
-                  Your SearLok preferences, recent searches, and city weather are active for{" "}
-                  <strong className="text-[var(--ng-ink-strong)]">{signedInUser}</strong>.
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 rounded-xl bg-[var(--ng-fill)] p-3.5">
+                  {signedInPhoto ? (
+                    <img
+                      src={signedInPhoto}
+                      alt={signedInUser}
+                      referrerPolicy="no-referrer"
+                      className="w-11 h-11 rounded-full object-cover border border-[var(--ng-line)] shrink-0"
+                    />
+                  ) : (
+                    <span className="w-11 h-11 rounded-full bg-[var(--ng-brand)]/15 text-[var(--ng-brand)] grid place-items-center shrink-0">
+                      <User className="w-5 h-5" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[var(--ng-ink-strong)] truncate">
+                      {signedInUser}
+                    </p>
+                    {signedInEmail && (
+                      <p className="text-xs text-[var(--ng-sub)] truncate">
+                        {signedInEmail}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--ng-sub)] leading-relaxed">
+                  Your recent searches, language, Nepal weather city, theme, and Discover preferences are securely synced to your SearLok cloud account.
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    onSignIn(null);
+                  disabled={authLoading}
+                  onClick={async () => {
+                    await onSignOut();
                     onClose();
                   }}
-                  className="w-full py-2.5 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-red)] cursor-pointer"
+                  className="w-full py-2.5 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-red)] cursor-pointer disabled:opacity-60"
                 >
-                  Sign Out
+                  {authLoading ? "Signing out..." : "Sign Out"}
                 </button>
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!nameInput.trim()) return;
-                  onSignIn(nameInput.trim());
-                  onClose();
-                }}
-                className="space-y-3"
-              >
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--ng-sub)] mb-1">
-                    Display Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="e.g. Aarav Shrestha"
-                    className="w-full h-10 px-3.5 rounded-xl bg-[var(--ng-fill)] text-sm text-[var(--ng-ink)] outline-none"
-                  />
-                </div>
+              <div className="space-y-3.5">
+                <p className="text-xs text-[var(--ng-sub)] leading-relaxed">
+                  Sign in with your Google account to save and sync your recent searches, preferred Nepal weather city, language, and Discover layout across devices.
+                </p>
+                {authError && (
+                  <div className="rounded-xl bg-[var(--ng-red)]/10 border border-[var(--ng-red)]/25 px-3 py-2 text-xs text-[var(--ng-red)] font-medium">
+                    {authError}
+                  </div>
+                )}
                 <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-full bg-[var(--ng-brand)] hover:bg-[var(--ng-brand-hover)] text-white text-xs font-bold cursor-pointer"
+                  type="button"
+                  disabled={authLoading}
+                  onClick={async () => {
+                    await onGoogleSignIn();
+                  }}
+                  className="w-full py-2.5 px-4 rounded-full bg-[var(--ng-brand)] hover:bg-[var(--ng-brand-hover)] text-white text-xs font-bold flex items-center justify-center gap-2.5 shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  Continue with SearLok ID
+                  {authLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full bg-white grid place-items-center shrink-0">
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" aria-hidden="true">
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.04c1.64 0 3.12.56 4.28 1.66l3.21-3.21C17.55 1.68 14.98.6 12 .6 7.45.6 3.53 3.21 1.64 7.01l3.74 2.9C6.26 7.22 8.9 5.04 12 5.04z"
+                        />
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.95 3.71-8.7z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.38 14.09A6.96 6.96 0 0 1 5 12c0-.73.13-1.43.36-2.09L1.64 7.01A11.37 11.37 0 0 0 .4 12c0 1.84.44 3.58 1.24 5.09l3.74-3z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23.4c3.24 0 5.95-1.07 7.94-2.91l-3.71-2.88c-1.08.72-2.45 1.15-4.23 1.15-3.1 0-5.74-2.18-6.62-5.09l-3.74 2.9C3.53 20.79 7.45 23.4 12 23.4z"
+                        />
+                      </svg>
+                    </span>
+                  )}
+                  <span>{authLoading ? "Connecting to Google..." : "Continue with Google"}</span>
                 </button>
-              </form>
+              </div>
             )}
           </div>
         )}

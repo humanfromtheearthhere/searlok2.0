@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import type { User } from "firebase/auth";
 import { Header } from "./components/Header";
 import { SearchHome } from "./components/SearchHome";
 import { DiscoverPortal } from "./components/DiscoverPortal";
 import { Footer } from "./components/Footer";
 import { BhotuModal } from "./components/BhotuModal";
 import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
+import { AuthPage } from "./components/AuthPage";
 import {
   CITIES_WEATHER,
   CityWeather,
@@ -31,6 +33,25 @@ import {
   NepalBottomTemples,
   NepalFixedBottomRibbon,
 } from "./components/NepalHeritageArt";
+import {
+  subscribeToAuthState,
+  signInWithGoogle,
+  signInWithEmail,
+  signUpWithEmail,
+  resetPasswordByEmail,
+  resendVerificationEmail,
+  reloadCurrentUser,
+  signOutUser,
+  loadOrCreateUserProfile,
+  syncUserPreferences,
+  fetchUserSearchHistory,
+  saveUserSearch,
+  seedInitialSearches,
+  deleteUserSearch,
+  clearUserSearchHistory,
+  sanitizeVisibleSections,
+  SyncedUserPreferences,
+} from "./firebase";
 
 const DEFAULT_SECTIONS: Record<string, boolean> = {
   today: true,
@@ -152,18 +173,157 @@ export default function App() {
       return DEFAULT_SECTIONS;
     }
   });
-  const [signedInUser, setSignedInUser] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem("ng_user");
-    } catch {
-      return null;
-    }
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [cloudHydratedUid, setCloudHydratedUid] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [showAuthPage, setShowAuthPage] = useState(false);
+  const [asyncError, setAsyncError] = useState<Error | null>(null);
+
+  const lastSyncedPrefsRef = useRef<string>("");
+  const latestLocalRef = useRef<{
+    prefs: SyncedUserPreferences;
+    recentSearches: string[];
+    citiesWeather: CityWeather[];
+  }>({
+    prefs: {
+      lang,
+      darkMode,
+      selectedCity: selectedCity.city,
+      highInfoMode,
+      visibleSections: sanitizeVisibleSections(visibleSections),
+    },
+    recentSearches,
+    citiesWeather,
   });
+
+  latestLocalRef.current = {
+    prefs: {
+      lang,
+      darkMode,
+      selectedCity: selectedCity.city,
+      highInfoMode,
+      visibleSections: sanitizeVisibleSections(visibleSections),
+    },
+    recentSearches,
+    citiesWeather,
+  };
 
   const [bhotuState, setBhotuState] = useState<{ open: boolean; prompt?: string }>({
     open: false,
   });
   const [activeModal, setActiveModal] = useState<ActiveModalType>(null);
+
+  if (asyncError) {
+    throw asyncError;
+  }
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeToAuthState(async (user) => {
+      if (!active) return;
+      setAuthReady(true);
+      setFirebaseUser(user);
+
+      if (!user) {
+        setCloudHydratedUid(null);
+        lastSyncedPrefsRef.current = "";
+        return;
+      }
+
+      if (!user.emailVerified) {
+        setCloudHydratedUid(null);
+        return;
+      }
+
+      try {
+        const snapshot = latestLocalRef.current;
+        const { preferences, isNew } = await loadOrCreateUserProfile(
+          user,
+          snapshot.prefs
+        );
+        if (!active) return;
+
+        lastSyncedPrefsRef.current = JSON.stringify(preferences);
+        setLang(preferences.lang);
+        setDarkMode(preferences.darkMode);
+        setHighInfoMode(preferences.highInfoMode);
+        setVisibleSections(preferences.visibleSections);
+
+        const matchedCity = snapshot.citiesWeather.find(
+          (c) => c.city.toLowerCase() === preferences.selectedCity.toLowerCase()
+        );
+        if (matchedCity) {
+          setSelectedCity(matchedCity);
+        }
+
+        if (isNew && snapshot.recentSearches.length > 0) {
+          await seedInitialSearches(user.uid, snapshot.recentSearches);
+        } else {
+          const cloudSearches = await fetchUserSearchHistory(user.uid);
+          if (!active) return;
+          if (cloudSearches.length > 0) {
+            setRecentSearches(cloudSearches);
+            try {
+              localStorage.setItem("ng_recent_q", JSON.stringify(cloudSearches));
+            } catch {}
+          }
+        }
+
+        if (active) {
+          setCloudHydratedUid(user.uid);
+        }
+      } catch (err) {
+        if (!active) return;
+        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser || cloudHydratedUid !== firebaseUser.uid) {
+      return;
+    }
+    const currentPrefs: SyncedUserPreferences = {
+      lang,
+      darkMode,
+      selectedCity: selectedCity.city,
+      highInfoMode,
+      visibleSections: sanitizeVisibleSections(visibleSections),
+    };
+    const serialized = JSON.stringify(currentPrefs);
+    if (serialized === lastSyncedPrefsRef.current) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      syncUserPreferences(firebaseUser.uid, currentPrefs)
+        .then(() => {
+          lastSyncedPrefsRef.current = serialized;
+        })
+        .catch((err) => {
+          setAsyncError(err instanceof Error ? err : new Error(String(err)));
+        });
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    firebaseUser,
+    cloudHydratedUid,
+    lang,
+    darkMode,
+    selectedCity.city,
+    highInfoMode,
+    visibleSections,
+  ]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -201,6 +361,11 @@ export default function App() {
       } catch {}
       return next;
     });
+    if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
+      saveUserSearch(firebaseUser.uid, clean).catch((err) => {
+        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+      });
+    }
   };
 
   const handleToggleHighInfo = (forceOn?: boolean) => {
@@ -219,6 +384,11 @@ export default function App() {
       } catch {}
       return next;
     });
+    if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
+      deleteUserSearch(firebaseUser.uid, q).catch((err) => {
+        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+      });
+    }
   };
 
   const handleClearRecent = () => {
@@ -226,6 +396,11 @@ export default function App() {
     try {
       localStorage.removeItem("ng_recent_q");
     } catch {}
+    if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
+      clearUserSearchHistory(firebaseUser.uid).catch((err) => {
+        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+      });
+    }
   };
 
   const handleDismissTrend = (query: string) => {
@@ -270,7 +445,10 @@ export default function App() {
       return;
     }
     if (tool === "auth") {
-      setActiveModal({ type: "auth" });
+      setAuthError(null);
+      setAuthNotice(null);
+      setActiveModal(null);
+      setShowAuthPage(true);
       return;
     }
     if (tool === "news") {
@@ -305,15 +483,215 @@ export default function App() {
     } catch {}
   };
 
-  const handleSignIn = (name: string | null) => {
-    setSignedInUser(name);
-    try {
-      if (name) localStorage.setItem("ng_user", name);
-      else localStorage.removeItem("ng_user");
-    } catch {}
+  const formatAuthError = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : fallback;
+    if (msg.includes("auth/operation-not-allowed")) {
+      return "Email/Password sign-in is not enabled yet in Firebase Console (Authentication → Sign-in method). Use Continue with Google, or enable Email/Password in Firebase Console.";
+    }
+    if (
+      msg.includes("auth/invalid-credential") ||
+      msg.includes("auth/wrong-password") ||
+      msg.includes("auth/user-not-found")
+    ) {
+      return "Invalid email or password. Please check your details and try again.";
+    }
+    if (msg.includes("auth/email-already-in-use")) {
+      return "An account with this email already exists. Switch to Sign In instead.";
+    }
+    if (msg.includes("auth/weak-password")) {
+      return "Password should be at least 6 characters long.";
+    }
+    if (msg.includes("auth/invalid-email")) {
+      return "Please enter a valid email address.";
+    }
+    if (msg.includes("auth/too-many-requests")) {
+      return "Too many attempts. Please wait a moment and try again.";
+    }
+    if (msg.includes("popup-closed-by-user") || msg.includes("cancelled-popup-request")) {
+      return "Google sign-in popup was closed before finishing.";
+    }
+    return msg;
   };
 
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await signInWithGoogle();
+      setActiveModal(null);
+      setShowAuthPage(false);
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not complete Google sign-in."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleEmailSignIn = async (email: string, password: string) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      const user = await signInWithEmail(email, password);
+      if (user.emailVerified) {
+        setShowAuthPage(false);
+      } else {
+        setAuthNotice(
+          "Signed in! Verify the link sent to your email address to turn on cloud sync."
+        );
+      }
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not sign in with email."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleEmailSignUp = async (
+    fullName: string,
+    email: string,
+    password: string
+  ) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await signUpWithEmail(fullName, email, password);
+      setAuthNotice(
+        "Account created! Check your inbox for a verification link so cloud sync can activate."
+      );
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not create your account."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (email: string) => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await resetPasswordByEmail(email);
+      setAuthNotice("Password reset link sent! Check your email inbox.");
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not send password reset email."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await resendVerificationEmail();
+      setAuthNotice("Verification email sent! Please check your inbox and spam folder.");
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not resend verification email."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      const refreshed = await reloadCurrentUser();
+      if (refreshed && refreshed.emailVerified) {
+        setFirebaseUser(refreshed);
+        const snapshot = latestLocalRef.current;
+        const { preferences, isNew } = await loadOrCreateUserProfile(
+          refreshed,
+          snapshot.prefs
+        );
+        lastSyncedPrefsRef.current = JSON.stringify(preferences);
+        setLang(preferences.lang);
+        setDarkMode(preferences.darkMode);
+        setHighInfoMode(preferences.highInfoMode);
+        setVisibleSections(preferences.visibleSections);
+        if (isNew && snapshot.recentSearches.length > 0) {
+          await seedInitialSearches(refreshed.uid, snapshot.recentSearches);
+        } else {
+          const cloudSearches = await fetchUserSearchHistory(refreshed.uid);
+          if (cloudSearches.length > 0) {
+            setRecentSearches(cloudSearches);
+            try {
+              localStorage.setItem("ng_recent_q", JSON.stringify(cloudSearches));
+            } catch {}
+          }
+        }
+        setCloudHydratedUid(refreshed.uid);
+        setAuthNotice("Email verified! Cloud sync is now active.");
+      } else {
+        setAuthError("Email is not verified yet. Please click the link in your email first.");
+      }
+    } catch (err) {
+      setAuthError(formatAuthError(err, "Could not refresh account status."));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await signOutUser();
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const signedInUser = firebaseUser
+    ? firebaseUser.displayName || firebaseUser.email?.split("@")[0] || "SearLok User"
+    : null;
+  const signedInEmail = firebaseUser?.email || null;
+  const signedInPhoto = firebaseUser?.photoURL || null;
+
   const t = COPY[lang];
+
+  if (showAuthPage) {
+    return (
+      <AuthPage
+        onBack={() => {
+          setAuthError(null);
+          setAuthNotice(null);
+          setShowAuthPage(false);
+        }}
+        signedInUser={signedInUser}
+        signedInEmail={signedInEmail}
+        signedInPhoto={signedInPhoto}
+        emailVerified={firebaseUser?.emailVerified ?? true}
+        authLoading={authLoading}
+        authError={authError}
+        authNotice={authNotice}
+        onClearAuthFeedback={() => {
+          setAuthError(null);
+          setAuthNotice(null);
+        }}
+        onGoogleSignIn={handleGoogleSignIn}
+        onEmailSignIn={handleEmailSignIn}
+        onEmailSignUp={handleEmailSignUp}
+        onResetPassword={handleResetPassword}
+        onResendVerification={handleResendVerification}
+        onRefreshVerification={handleRefreshVerification}
+        onSignOut={handleSignOut}
+        onQuickJump={(target) => {
+          if (target === "search") {
+            setSpace("search");
+            return;
+          }
+          handleOpenTool(target);
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -333,12 +711,17 @@ export default function App() {
         darkMode={darkMode}
         onToggleDark={handleToggleDark}
         onOpenMenu={() => setActiveModal({ type: "menu" })}
-        onOpenAuth={() => setActiveModal({ type: "auth" })}
+        onOpenAuth={() => {
+          setAuthError(null);
+          setAuthNotice(null);
+          setShowAuthPage(true);
+        }}
         onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
         searchQuery={searchQuery}
         onSearchSubmit={handleSearchSubmit}
         onClearSearch={() => setSearchQuery("")}
         signedInUser={signedInUser}
+        signedInPhoto={signedInPhoto}
         nepalTrends={nepalTrends}
         globalTrends={globalTrends}
         recentSearches={recentSearches}
@@ -529,7 +912,12 @@ export default function App() {
         onToggleSection={handleToggleSection}
         onResetSections={handleResetSections}
         signedInUser={signedInUser}
-        onSignIn={handleSignIn}
+        signedInEmail={signedInEmail}
+        signedInPhoto={signedInPhoto}
+        authLoading={authLoading}
+        authError={authError}
+        onGoogleSignIn={handleGoogleSignIn}
+        onSignOut={handleSignOut}
         onOpenTool={handleOpenTool}
         onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
       />

@@ -1,0 +1,141 @@
+{
+  "entities": {
+    "VisibleSections": {
+      "title": "VisibleSections",
+      "description": "Visibility toggles for SearLok Discover sections",
+      "type": "object",
+      "properties": {
+        "today": { "type": "boolean" },
+        "intro": { "type": "boolean" },
+        "nepse": { "type": "boolean" },
+        "news": { "type": "boolean" },
+        "extra": { "type": "boolean" },
+        "services": { "type": "boolean" }
+      },
+      "required": ["today", "intro", "nepse", "news", "extra", "services"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated SearLok user profile and synced preferences",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified Google account email"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile photo URL"
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "ne"],
+          "maxLength": 8,
+          "description": "Preferred UI language"
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "Night mode preference"
+        },
+        "selectedCity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Preferred Nepal weather city"
+        },
+        "highInfoMode": {
+          "type": "boolean",
+          "description": "Whether High Info bar is enabled by default"
+        },
+        "visibleSections": {
+          "type": "object",
+          "$ref": "#/entities/VisibleSections",
+          "description": "Discover section visibility preferences"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "lang",
+        "darkMode",
+        "selectedCity",
+        "highInfoMode",
+        "visibleSections",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SearchHistoryItem": {
+      "title": "SearchHistoryItem",
+      "description": "Saved search query belonging to a SearLok user",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Search query text"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["all", "news", "videos", "images", "shopping", "maps", "nepal", "facts"],
+          "maxLength": 24,
+          "description": "Search vertical tab"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "First searched server timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Most recent searched server timestamp"
+        }
+      },
+      "required": ["userId", "query", "category", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and synced preferences document"
+    },
+    "/users/{uid}/searches/{searchId}": {
+      "schema": { "$ref": "#/entities/SearchHistoryItem" },
+      "description": "Private subcollection of recent search queries for the user"
+    }
+  }
+}
