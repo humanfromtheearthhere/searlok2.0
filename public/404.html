@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Error 404 (Not Found)!! — SearLok</title>
+    <link rel="icon" type="image/png" sizes="128x128" href="/assets/fast/searlok-favicon.png?v=2" />
+    <link rel="shortcut icon" type="image/png" href="/assets/fast/searlok-favicon.png?v=2" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="apple-touch-icon" href="/assets/fast/searlok-favicon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800&family=Fredoka:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --brand: #e10a17;
+        --brand-hover: #c20813;
+        --canvas: #f8f8fa;
+        --card: #ffffff;
+        --tile: #feecef;
+        --ink-strong: #1b2028;
+        --ink: #363c46;
+        --sub: #67707d;
+        --line: #e7e8ec;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        font-family: "Fira Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        background: var(--canvas);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        height: 56px;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .hdr-in {
+        max-width: 1160px;
+        height: 100%;
+        margin: 0 auto;
+        padding: 0 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .brand img {
+        width: 28px;
+        height: 28px;
+        border-radius: 9999px;
+        object-fit: contain;
+        display: block;
+      }
+      .brand-word {
+        font-family: "Fredoka", "Fira Sans", sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink-strong);
+        line-height: 1;
+      }
+      .brand-word span { color: var(--brand); }
+      .nav-links {
+        display: none;
+        align-items: center;
+        gap: 24px;
+        font-size: 13.5px;
+        font-weight: 500;
+      }
+      .nav-links a {
+        color: var(--sub);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .nav-links a:hover { color: var(--brand); }
+      @media (min-width: 768px) {
+        .nav-links { display: flex; }
+      }
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border-radius: 10px;
+        background: var(--brand);
+        color: #fff;
+        font-size: 13.5px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        border: none;
+        cursor: pointer;
+        transition: background-color 0.16s ease;
+      }
+      .btn-primary:hover { background: var(--brand-hover); }
+      .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 12px;
+        background: var(--card);
+        color: var(--ink-strong);
+        border: 1px solid var(--line);
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .btn-secondary:hover {
+        background: var(--tile);
+        color: var(--brand);
+      }
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 44px 20px 56px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 36px;
+        align-items: center;
+      }
+      @media (min-width: 768px) {
+        .hero {
+          grid-template-columns: 1.25fr 0.95fr;
+          gap: 48px;
+        }
+      }
+      .brand-lg {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        margin-bottom: 18px;
+      }
+      .brand-lg img {
+        width: 56px;
+        height: 56px;
+        border-radius: 9999px;
+        object-fit: contain;
+      }
+      .brand-lg .brand-word { font-size: 46px; }
+      h1 {
+        margin: 0 0 12px;
+        font-family: "Fredoka", "Fira Sans", sans-serif;
+        font-size: clamp(28px, 3.6vw, 36px);
+        line-height: 1.2;
+        color: var(--ink-strong);
+      }
+      h1 strong { color: var(--brand); font-weight: 800; }
+      .desc {
+        margin: 0 0 22px;
+        font-size: 16px;
+        line-height: 1.6;
+        max-width: 52ch;
+      }
+      .desc code {
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: var(--tile);
+        color: var(--brand);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 13.5px;
+        word-break: break-all;
+      }
+      .search-box {
+        max-width: 490px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px;
+        border-radius: 12px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        box-shadow: 0 2px 10px rgba(225, 10, 23, 0.05);
+        margin-bottom: 18px;
+      }
+      .search-box:focus-within { border-color: var(--brand); }
+      .search-box input {
+        flex: 1;
+        min-width: 0;
+        border: none;
+        outline: none;
+        padding: 8px 10px;
+        font-size: 14.5px;
+        background: transparent;
+        color: var(--ink-strong);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .art-wrap {
+        position: relative;
+        width: 100%;
+        max-width: 370px;
+        margin: 0 auto;
+        aspect-ratio: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .art-glow {
+        position: absolute;
+        inset: 20px;
+        border-radius: 9999px;
+        background: radial-gradient(circle, rgba(225, 10, 23, 0.11) 0%, rgba(225, 10, 23, 0) 72%);
+        pointer-events: none;
+      }
+      .art-wrap img {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        mix-blend-mode: multiply;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.7);
+      }
+      .ftr-in {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 16px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--sub);
+      }
+      .ftr-links {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .ftr-links a {
+        color: var(--sub);
+        text-decoration: none;
+      }
+      .ftr-links a:hover { color: var(--brand); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="hdr-in">
+          <a href="/" class="brand" aria-label="SearLok Home">
+            <img src="/assets/fast/searlok-logo.webp?v=2" alt="SearLok logo" />
+            <span class="brand-word">Sear<span>Lok</span></span>
+          </a>
+          <nav class="nav-links" aria-label="SearLok navigation">
+            <a href="/">Web Search</a>
+            <a href="/discover">Discover</a>
+            <a href="/signin">Sign in</a>
+          </nav>
+          <a href="/" class="btn-primary">SearLok Home</a>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div>
+            <a href="/" class="brand-lg" aria-label="Go to SearLok Homepage">
+              <img src="/assets/fast/searlok-logo.webp?v=2" alt="SearLok logo" />
+              <span class="brand-word">Sear<span>Lok</span></span>
+            </a>
+
+            <h1><strong>404.</strong> That’s an error.</h1>
+            <p class="desc">
+              The requested URL <code id="req-path">/</code> was not found on this server.
+              <span style="color: var(--sub)">That’s all we know.</span>
+            </p>
+
+            <form action="/" method="GET" class="search-box">
+              <input
+                type="text"
+                name="q"
+                placeholder="Search anything you want on SearLok..."
+                aria-label="Search SearLok"
+              />
+              <button type="submit" class="btn-primary">Search</button>
+            </form>
+
+            <div class="actions">
+              <a href="/" class="btn-primary" style="padding: 10px 20px; border-radius: 12px; font-size: 14px;">
+                Go to Homepage
+              </a>
+              <a href="/discover" class="btn-secondary">
+                Explore Discover Portal
+              </a>
+            </div>
+          </div>
+
+          <div class="art-wrap">
+            <div class="art-glow"></div>
+            <img
+              src="/src/assets/images/searlok_404_robot_1797080355163.jpg"
+              alt="SearLok 404 red robot illustration"
+            />
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <div class="ftr-in">
+          <span>SearLok · Nepal’s Search Engine &amp; Internet Portal</span>
+          <div class="ftr-links">
+            <a href="/">Homepage</a>
+            <span>·</span>
+            <a href="/discover">Discover</a>
+            <span>·</span>
+            <a href="/signin">Account</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script>
+      (function () {
+        var el = document.getElementById("req-path");
+        if (el && window.location) {
+          el.textContent = (window.location.pathname || "/") + (window.location.search || "");
+        }
+      })();
+    </script>
+  </body>
+</html>
