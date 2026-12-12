@@ -2644,6 +2644,10 @@ async function startServer() {
     }
   });
 
+  app.use("/api/*", (_req, res) => {
+    res.status(404).json({ error: "API endpoint not found" });
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
@@ -2653,14 +2657,26 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, "dist");
+    const validRoutes = new Set([
+      "/",
+      "/index.html",
+      "/search",
+      "/discover",
+      "/auth",
+      "/signin",
+      "/login",
+      "/signup",
+    ]);
     app.use(express.static(distDir));
-    app.get("*", (_req, res) => {
+    app.get("*", (req, res) => {
       const indexFile = path.join(distDir, "index.html");
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
+      if (!fs.existsSync(indexFile)) {
         res.status(404).send("Build output missing.");
+        return;
       }
+      const normPath = (req.path || "/").replace(/\/+$/, "").toLowerCase() || "/";
+      const statusCode = validRoutes.has(normPath) ? 200 : 404;
+      res.status(statusCode).sendFile(indexFile);
     });
   }
 

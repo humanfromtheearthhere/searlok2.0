@@ -7,6 +7,7 @@ import { Footer } from "./components/Footer";
 import { BhotuModal } from "./components/BhotuModal";
 import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
 import { AuthPage } from "./components/AuthPage";
+import { NotFoundPage } from "./components/NotFoundPage";
 import {
   CITIES_WEATHER,
   CityWeather,
@@ -83,21 +84,72 @@ const VALID_APP_SEARCH_TABS = new Set<AppSearchTab>([
   "Nepal",
 ]);
 
-function readSearchUrlParams(): { q: string; tab: AppSearchTab } {
-  if (typeof window === "undefined") return { q: "", tab: "All" };
+const VALID_APP_PATHS = new Set([
+  "/",
+  "/index.html",
+  "/search",
+  "/discover",
+  "/auth",
+  "/signin",
+  "/login",
+  "/signup",
+]);
+
+function readRouteUrlState(): {
+  q: string;
+  tab: AppSearchTab;
+  notFoundPath: string | null;
+  initialSpace: SpaceMode;
+  initialAuth: boolean;
+} {
+  if (typeof window === "undefined") {
+    return {
+      q: "",
+      tab: "All",
+      notFoundPath: null,
+      initialSpace: "search",
+      initialAuth: false,
+    };
+  }
   try {
+    const rawPathname = window.location.pathname || "/";
+    const normPath = rawPathname.replace(/\/+$/, "").toLowerCase() || "/";
     const params = new URLSearchParams(window.location.search);
     const rawQ = (params.get("q") || params.get("query") || "").trim();
     const rawTab = (params.get("tab") || "").trim();
     const normalizedTab = Array.from(VALID_APP_SEARCH_TABS).find(
       (t) => t.toLowerCase() === rawTab.toLowerCase()
     );
+
+    if (!VALID_APP_PATHS.has(normPath)) {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: `${rawPathname}${window.location.search}`,
+        initialSpace: "search",
+        initialAuth: false,
+      };
+    }
+
     return {
       q: rawQ,
       tab: normalizedTab || "All",
+      notFoundPath: null,
+      initialSpace: normPath === "/discover" ? "discover" : "search",
+      initialAuth:
+        normPath === "/auth" ||
+        normPath === "/signin" ||
+        normPath === "/login" ||
+        normPath === "/signup",
     };
   } catch {
-    return { q: "", tab: "All" };
+    return {
+      q: "",
+      tab: "All",
+      notFoundPath: null,
+      initialSpace: "search",
+      initialAuth: false,
+    };
   }
 }
 
@@ -131,8 +183,11 @@ function syncSearchUrl(
 }
 
 export default function App() {
-  const [initialUrl] = useState(() => readSearchUrlParams());
-  const [space, setSpace] = useState<SpaceMode>("search");
+  const [initialUrl] = useState(() => readRouteUrlState());
+  const [notFoundPath, setNotFoundPath] = useState<string | null>(
+    initialUrl.notFoundPath
+  );
+  const [space, setSpace] = useState<SpaceMode>(initialUrl.initialSpace);
   const [lang, setLang] = useState<LangCode>("en");
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -253,7 +308,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [showAuthPage, setShowAuthPage] = useState(false);
+  const [showAuthPage, setShowAuthPage] = useState(initialUrl.initialAuth);
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -399,21 +454,28 @@ export default function App() {
     visibleSections,
   ]);
 
-  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs
+  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs & 404 routes
   useEffect(() => {
-    if (searchQuery.trim()) {
+    if (notFoundPath) {
+      document.title = "Error 404 (Not Found)!! — SearLok";
+    } else if (searchQuery.trim()) {
       document.title = `${searchQuery.trim()} - SearLok Search`;
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [searchQuery]);
+  }, [notFoundPath, searchQuery]);
 
   useEffect(() => {
     const onPopState = () => {
-      const { q, tab } = readSearchUrlParams();
-      setSearchQuery(q);
-      setSearchTab(tab);
-      if (q) {
+      const next = readRouteUrlState();
+      setNotFoundPath(next.notFoundPath);
+      setSearchQuery(next.q);
+      setSearchTab(next.tab);
+      setShowAuthPage(next.initialAuth);
+      if (next.initialSpace) {
+        setSpace(next.initialSpace);
+      }
+      if (next.q) {
         setSpace("search");
         setShowAuthPage(false);
       }
@@ -447,6 +509,7 @@ export default function App() {
     const clean = q.trim();
     if (!clean) return;
     const nextTab: AppSearchTab = tabOverride ?? "All";
+    setNotFoundPath(null);
     setSearchQuery(clean);
     setSearchTab(nextTab);
     setSpace("search");
@@ -776,6 +839,10 @@ export default function App() {
           setAuthError(null);
           setAuthNotice(null);
           setShowAuthPage(false);
+          if (notFoundPath) {
+            setNotFoundPath(null);
+            syncSearchUrl("", "All", "push");
+          }
         }}
         signedInUser={signedInUser}
         signedInEmail={signedInEmail}
@@ -796,11 +863,49 @@ export default function App() {
         onRefreshVerification={handleRefreshVerification}
         onSignOut={handleSignOut}
         onQuickJump={(target) => {
+          setNotFoundPath(null);
+          syncSearchUrl("", "All", "push");
           if (target === "search") {
             setSpace("search");
             return;
           }
           handleOpenTool(target);
+        }}
+      />
+    );
+  }
+
+  if (notFoundPath) {
+    const returnToMainPortal = (nextSpace: SpaceMode = "search") => {
+      setNotFoundPath(null);
+      setSearchQuery("");
+      setSearchTab("All");
+      setSpace(nextSpace);
+      syncSearchUrl("", "All", "push");
+    };
+
+    return (
+      <NotFoundPage
+        requestedPath={notFoundPath}
+        darkMode={darkMode}
+        onToggleDark={handleToggleDark}
+        onGoHome={() => returnToMainPortal("search")}
+        onGoDiscover={() => returnToMainPortal("discover")}
+        onSearchSubmit={(q) => handleSearchSubmit(q)}
+        onOpenAuth={() => {
+          setAuthError(null);
+          setAuthNotice(null);
+          setNotFoundPath(null);
+          syncSearchUrl("", "All", "push");
+          setShowAuthPage(true);
+        }}
+        onOpenBhotu={() => {
+          returnToMainPortal("search");
+          setBhotuState({ open: true });
+        }}
+        onOpenTool={(tool) => {
+          returnToMainPortal("discover");
+          handleOpenTool(tool);
         }}
       />
     );
