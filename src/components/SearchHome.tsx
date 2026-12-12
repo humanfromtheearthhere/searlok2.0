@@ -1542,7 +1542,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
                           loading="eager"
                           decoding="sync"
                           referrerPolicy="no-referrer"
-                          className="w-5 h-5 rounded-full object-cover bg-white shrink-0 shadow-2xs"
+                          className="w-5 h-5 rounded-full object-contain shrink-0"
                         />
                         <span className="truncate">
                           {isNepalQuery || !resultsData.knowledgePanel

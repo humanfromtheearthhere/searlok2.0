@@ -1,6 +1,6 @@
 import React from "react";
 
-export const SEARLOK_LOGO_SRC = "/assets/fast/searlok-logo.webp";
+export const SEARLOK_LOGO_SRC = "/assets/fast/searlok-logo.webp?v=2";
 
 export const PUNTE_LOGO_SRC = "/assets/fast/punte-panda.webp";
 
@@ -30,7 +30,7 @@ export const NiguroLogo: React.FC<LogoProps> = ({ size = "sm", className = "" })
         referrerPolicy="no-referrer"
         className={`${
           isLg ? "w-14 h-14 sm:w-[62px] sm:h-[62px]" : "w-7 h-7"
-        } rounded-full object-cover bg-white p-[1px] shrink-0 shadow-xs`}
+        } rounded-full object-contain shrink-0`}
       />
       <span
         className={`font-ng-head font-bold tracking-tight ${
