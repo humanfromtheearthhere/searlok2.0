@@ -62,7 +62,76 @@ const DEFAULT_SECTIONS: Record<string, boolean> = {
   services: true,
 };
 
+export type AppSearchTab =
+  | "All"
+  | "News"
+  | "Videos"
+  | "Images"
+  | "Shopping"
+  | "Maps"
+  | "Facts"
+  | "Nepal";
+
+const VALID_APP_SEARCH_TABS = new Set<AppSearchTab>([
+  "All",
+  "News",
+  "Videos",
+  "Images",
+  "Shopping",
+  "Maps",
+  "Facts",
+  "Nepal",
+]);
+
+function readSearchUrlParams(): { q: string; tab: AppSearchTab } {
+  if (typeof window === "undefined") return { q: "", tab: "All" };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawQ = (params.get("q") || params.get("query") || "").trim();
+    const rawTab = (params.get("tab") || "").trim();
+    const normalizedTab = Array.from(VALID_APP_SEARCH_TABS).find(
+      (t) => t.toLowerCase() === rawTab.toLowerCase()
+    );
+    return {
+      q: rawQ,
+      tab: normalizedTab || "All",
+    };
+  } catch {
+    return { q: "", tab: "All" };
+  }
+}
+
+function syncSearchUrl(
+  q: string,
+  tab: AppSearchTab = "All",
+  mode: "push" | "replace" = "push"
+) {
+  if (typeof window === "undefined") return;
+  try {
+    const clean = q.trim();
+    const targetUrl = (() => {
+      if (!clean) return "/";
+      const params = new URLSearchParams();
+      params.set("q", clean);
+      if (tab !== "All") {
+        params.set("tab", tab);
+      }
+      return `/?${params.toString()}`;
+    })();
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl === targetUrl) return;
+    window.history[mode === "push" ? "pushState" : "replaceState"](
+      { q: clean, tab },
+      "",
+      targetUrl
+    );
+  } catch {
+    // Ignore history restrictions in sandboxed environments
+  }
+}
+
 export default function App() {
+  const [initialUrl] = useState(() => readSearchUrlParams());
   const [space, setSpace] = useState<SpaceMode>("search");
   const [lang, setLang] = useState<LangCode>("en");
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -75,7 +144,8 @@ export default function App() {
   const [themeRolling, setThemeRolling] = useState(false);
   const [mobLensTick, setMobLensTick] = useState(0);
   const [mobLangTick, setMobLangTick] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState<string>(initialUrl.q);
+  const [searchTab, setSearchTab] = useState<AppSearchTab>(initialUrl.tab);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem("ng_recent_q");
@@ -102,6 +172,7 @@ export default function App() {
   const [citiesWeather, setCitiesWeather] = useState<CityWeather[]>(CITIES_WEATHER);
   const [selectedCity, setSelectedCity] = useState<CityWeather>(CITIES_WEATHER[0]);
   const [nepseData, setNepseData] = useState<NepseData>(NEPSE_DATA);
+  const [nepseLoading, setNepseLoading] = useState(false);
 
   const fetchLiveTrending = useCallback(async (force = false) => {
     setTrendsLoading(true);
@@ -142,13 +213,16 @@ export default function App() {
   }, []);
 
   const refreshLiveNepse = useCallback(async (force = false) => {
+    setNepseLoading(true);
     try {
       const liveNepse = await fetchLiveNepse(force);
       if (liveNepse && liveNepse.index) {
         setNepseData(liveNepse);
       }
     } catch {
-      // Keep initial fallback
+      // Keep current NEPSE data
+    } finally {
+      setNepseLoading(false);
     }
   }, []);
 
@@ -158,7 +232,7 @@ export default function App() {
     refreshLiveNepse(false);
 
     const wxTimer = window.setInterval(refreshLiveWeather, 10 * 60 * 1000);
-    const nepseTimer = window.setInterval(() => refreshLiveNepse(false), 5 * 60 * 1000);
+    const nepseTimer = window.setInterval(() => refreshLiveNepse(false), 60 * 1000);
     return () => {
       window.clearInterval(wxTimer);
       window.clearInterval(nepseTimer);
@@ -277,7 +351,7 @@ export default function App() {
         }
       } catch (err) {
         if (!active) return;
-        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+        console.warn("[SearLok Cloud Hydration]", err);
       }
     });
 
@@ -309,7 +383,7 @@ export default function App() {
           lastSyncedPrefsRef.current = serialized;
         })
         .catch((err) => {
-          setAsyncError(err instanceof Error ? err : new Error(String(err)));
+          console.warn("[SearLok Cloud Prefs Sync]", err);
         });
     }, 1200);
 
@@ -324,6 +398,29 @@ export default function App() {
     highInfoMode,
     visibleSections,
   ]);
+
+  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      document.title = `${searchQuery.trim()} - SearLok Search`;
+    } else {
+      document.title = "SearLok — Nepal's Search Engine & Internet Portal";
+    }
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const { q, tab } = readSearchUrlParams();
+      setSearchQuery(q);
+      setSearchTab(tab);
+      if (q) {
+        setSpace("search");
+        setShowAuthPage(false);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -346,11 +443,14 @@ export default function App() {
     window.setTimeout(() => setThemeRolling(false), 620);
   };
 
-  const handleSearchSubmit = (q: string) => {
+  const handleSearchSubmit = (q: string, tabOverride?: AppSearchTab) => {
     const clean = q.trim();
     if (!clean) return;
+    const nextTab: AppSearchTab = tabOverride ?? "All";
     setSearchQuery(clean);
+    setSearchTab(nextTab);
     setSpace("search");
+    syncSearchUrl(clean, nextTab, "push");
     setDismissedTrends((prev) =>
       prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())
     );
@@ -362,9 +462,22 @@ export default function App() {
       return next;
     });
     if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
-      saveUserSearch(firebaseUser.uid, clean).catch((err) => {
-        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+      saveUserSearch(firebaseUser.uid, clean, nextTab.toLowerCase()).catch((err) => {
+        console.warn("[SearLok Search History Sync]", err);
       });
+    }
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    setSearchTab("All");
+    syncSearchUrl("", "All", "push");
+  };
+
+  const handleSearchTabChange = (nextTab: AppSearchTab) => {
+    setSearchTab(nextTab);
+    if (searchQuery.trim()) {
+      syncSearchUrl(searchQuery, nextTab, "push");
     }
   };
 
@@ -386,7 +499,7 @@ export default function App() {
     });
     if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
       deleteUserSearch(firebaseUser.uid, q).catch((err) => {
-        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+        console.warn("[SearLok Delete Search Sync]", err);
       });
     }
   };
@@ -398,7 +511,7 @@ export default function App() {
     } catch {}
     if (authReady && firebaseUser && cloudHydratedUid === firebaseUser.uid) {
       clearUserSearchHistory(firebaseUser.uid).catch((err) => {
-        setAsyncError(err instanceof Error ? err : new Error(String(err)));
+        console.warn("[SearLok Clear History Sync]", err);
       });
     }
   };
@@ -704,7 +817,9 @@ export default function App() {
         hasActiveSearch={Boolean(searchQuery)}
         onChangeSpace={(next) => {
           setSpace(next);
-          if (next !== "search") setSearchQuery("");
+          if (next !== "search") {
+            handleClearSearch();
+          }
         }}
         lang={lang}
         onToggleLang={() => setLang((l) => (l === "en" ? "ne" : "en"))}
@@ -718,8 +833,8 @@ export default function App() {
         }}
         onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
         searchQuery={searchQuery}
-        onSearchSubmit={handleSearchSubmit}
-        onClearSearch={() => setSearchQuery("")}
+        onSearchSubmit={(q) => handleSearchSubmit(q)}
+        onClearSearch={handleClearSearch}
         signedInUser={signedInUser}
         signedInPhoto={signedInPhoto}
         nepalTrends={nepalTrends}
@@ -738,13 +853,20 @@ export default function App() {
         <SearchHome
           lang={lang}
           activeQuery={searchQuery}
+          activeTab={searchTab}
+          onTabChange={handleSearchTabChange}
           onSearchSubmit={handleSearchSubmit}
-          onClearSearch={() => setSearchQuery("")}
-          onGoDiscover={() => setSpace("discover")}
+          onClearSearch={handleClearSearch}
+          onGoDiscover={() => {
+            setSpace("discover");
+            handleClearSearch();
+          }}
           onOpenBhotu={(prompt) => setBhotuState({ open: true, prompt })}
           onOpenTool={handleOpenTool}
           selectedCity={selectedCity}
           nepseData={nepseData}
+          nepseLoading={nepseLoading}
+          onRefreshNepse={() => refreshLiveNepse(true)}
           recentSearches={recentSearches}
           onClearRecent={handleClearRecent}
           onRemoveRecent={handleRemoveRecent}
@@ -775,6 +897,8 @@ export default function App() {
           lang={lang}
           selectedCity={selectedCity}
           nepseData={nepseData}
+          nepseLoading={nepseLoading}
+          onRefreshNepse={() => refreshLiveNepse(true)}
           visibleSections={visibleSections}
           sidebarOpen={sidebarOpen}
           onCloseSidebar={() => setSidebarOpen(false)}
@@ -908,6 +1032,8 @@ export default function App() {
         selectedCity={selectedCity}
         onSelectCity={setSelectedCity}
         nepseData={nepseData}
+        nepseLoading={nepseLoading}
+        onRefreshNepse={() => refreshLiveNepse(true)}
         visibleSections={visibleSections}
         onToggleSection={handleToggleSection}
         onResetSections={handleResetSections}

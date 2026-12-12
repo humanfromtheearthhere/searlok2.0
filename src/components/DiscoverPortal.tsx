@@ -28,6 +28,7 @@ import {
   Cloud,
   X,
   PanelLeftOpen,
+  RefreshCw,
 } from "lucide-react";
 import {
   COPY,
@@ -56,6 +57,8 @@ interface DiscoverPortalProps {
   lang: LangCode;
   selectedCity: CityWeather;
   nepseData: NepseData;
+  nepseLoading?: boolean;
+  onRefreshNepse?: () => void;
   visibleSections: Record<string, boolean>;
   sidebarOpen: boolean;
   onCloseSidebar: () => void;
@@ -79,6 +82,8 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
   lang,
   selectedCity,
   nepseData,
+  nepseLoading = false,
+  onRefreshNepse,
   visibleSections,
   sidebarOpen,
   onCloseSidebar,
@@ -876,15 +881,35 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                       <TrendingUp className="w-4 h-4" />
                     </span>
                     <span>NEPSE</span>
+                    {nepseData.liveSource && (
+                      <span className="text-[10.5px] font-semibold text-[var(--ng-sub)] hidden sm:inline">
+                        · {nepseData.liveSource}
+                      </span>
+                    )}
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => onOpenTool("nepse")}
-                    className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--ng-brand)] hover:underline cursor-pointer"
-                  >
-                    <span>{t.seeAll}</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-2.5">
+                    {onRefreshNepse && (
+                      <button
+                        type="button"
+                        onClick={onRefreshNepse}
+                        disabled={nepseLoading}
+                        title="Refresh live NEPSE rates"
+                        aria-label="Refresh live NEPSE rates"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-[11px] font-semibold text-[var(--ng-sub)] hover:text-[var(--ng-ink-strong)] transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${nepseLoading ? "animate-spin" : ""}`} />
+                        <span className="hidden sm:inline">{nepseLoading ? "Updating" : "Refresh"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onOpenTool("nepse")}
+                      className="inline-flex items-center gap-0.5 text-xs font-semibold text-[var(--ng-brand)] hover:underline cursor-pointer"
+                    >
+                      <span>{t.seeAll}</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="rounded-xl bg-[var(--ng-brand)]/[0.07] p-4 flex flex-wrap items-center justify-between gap-3">
@@ -902,6 +927,13 @@ export const DiscoverPortal: React.FC<DiscoverPortalProps> = ({
                         {nepseData.isUp ? "▲" : "▼"} {nepseData.change}
                       </span>
                     </div>
+                    {(nepseData.open || nepseData.high || nepseData.low) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-[var(--ng-sub)] tabular-nums">
+                        {nepseData.open && <span>Open {nepseData.open}</span>}
+                        {nepseData.high && <span>High {nepseData.high}</span>}
+                        {nepseData.low && <span>Low {nepseData.low}</span>}
+                      </div>
+                    )}
                   </div>
                   <div className="text-right text-xs">
                     <span className="block font-bold text-[var(--ng-ink-strong)]">

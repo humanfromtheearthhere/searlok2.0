@@ -172,10 +172,10 @@ export const QUICK_RATES: QuickRateTile[] = [
     id: "nepse",
     label: "NEPSE",
     labelNe: "नेप्से",
-    value: "2,601.35",
-    sub: "▲ +0.42 (+0.01%)",
-    subNe: "▲ +०.४२ (+०.०१%)",
-    isUp: true,
+    value: "2,591.50",
+    sub: "▼ −9.84 (−0.37%)",
+    subNe: "▼ −९.८४ (−०.३७%)",
+    isUp: false,
     targetTool: "nepse",
   },
   {
@@ -232,6 +232,11 @@ export interface NepseData {
   status: string;
   asOf: string;
   liveSource?: string;
+  open?: string;
+  high?: string;
+  low?: string;
+  marketCap?: string;
+  scripsTraded?: number;
   stats: Array<{ label: string; value: string; icon: string }>;
   breadth: {
     advanced: number;
@@ -246,36 +251,45 @@ export interface NepseData {
 }
 
 export const NEPSE_DATA: NepseData = {
-  index: "2,601.35",
-  change: "+0.42 (+0.01%)",
-  changePct: "+0.01%",
-  isUp: true,
+  index: "2,591.50",
+  change: "−9.84 (−0.37%)",
+  changePct: "−0.37%",
+  isUp: false,
   status: "Market closed",
-  asOf: "Latest Market Close",
-  liveSource: "NEPSE Snapshot",
+  asOf: "25 Mangsir, 2083 BS (Dec 11, 2026 · 15:00 NST)",
+  liveSource: "ShareSansar · Merolagani Live",
+  open: "2,596.02",
+  high: "2,602.56",
+  low: "2,588.02",
+  marketCap: "Rs 44.68 Kharab",
+  scripsTraded: 360,
   stats: [
-    { label: "Turnover", value: "Rs 3.65 Arab", icon: "cash" },
-    { label: "Shares traded", value: "96.07 Lakh", icon: "chart" },
-    { label: "Transactions", value: "37,177", icon: "swap" },
-    { label: "Avg price / share", value: "Rs 380.32", icon: "tag" },
+    { label: "Turnover", value: "Rs 3.40 Arab", icon: "cash" },
+    { label: "Shares traded", value: "83.94 Lakh", icon: "chart" },
+    { label: "Transactions", value: "32,096", icon: "swap" },
+    { label: "Avg price / share", value: "Rs 405.26", icon: "tag" },
   ],
   breadth: {
-    advanced: 144,
-    unchanged: 10,
-    declined: 125,
-    advancedPct: 51.61,
-    unchangedPct: 3.58,
-    declinedPct: 44.8,
+    advanced: 123,
+    unchanged: 20,
+    declined: 217,
+    advancedPct: 34.17,
+    unchangedPct: 5.56,
+    declinedPct: 60.28,
   },
   gainers: [
-    { rank: 1, symbol: "SNORL", name: "Snow Rivers Limited", ltp: "727.00", pct: "+5.98%" },
-    { rank: 2, symbol: "HIMSTAR", name: "Him Star Urja Company Limited", ltp: "605.00", pct: "+5.05%" },
-    { rank: 3, symbol: "ULBSL", name: "Upakar Laghubitta Bittiya Sanstha Limited", ltp: "2,646.00", pct: "+5.00%" },
+    { rank: 1, symbol: "MABEL", name: "Mabilung Energy Limited", ltp: "474.90", pct: "+6.94%" },
+    { rank: 2, symbol: "EBLD91", name: "7.50% Everest Bank Limited Debenture 2091", ltp: "1,250.00", pct: "+6.20%" },
+    { rank: 3, symbol: "SBCF", name: "Sunrise Bluechip Fund", ltp: "9.40", pct: "+4.21%" },
+    { rank: 4, symbol: "BNT", name: "Bottlers Nepal (Terai) Limited", ltp: "12,620.00", pct: "+3.44%" },
+    { rank: 5, symbol: "BUNGAL", name: "Bungal Hydro Limited", ltp: "468.90", pct: "+3.28%" },
   ],
   losers: [
-    { rank: 1, symbol: "SAPIL", name: "Sarvottam Paints Industries Limited", ltp: "920.00", pct: "−5.87%" },
-    { rank: 2, symbol: "MLBSL", name: "Mahila Lagubitta Bittiya Sanstha Limited", ltp: "980.00", pct: "−3.92%" },
-    { rank: 3, symbol: "NWCL", name: "Nepal Warehousing Company Limited", ltp: "376.30", pct: "−2.99%" },
+    { rank: 1, symbol: "NABBC", name: "Narayani Development Bank Limited", ltp: "555.00", pct: "−6.49%" },
+    { rank: 2, symbol: "SAPIL", name: "Sarvottam Paints Industries Limited", ltp: "862.00", pct: "−6.30%" },
+    { rank: 3, symbol: "ILBS", name: "Infinity Laghubitta Bittiya Sanstha Limited", ltp: "845.00", pct: "−3.76%" },
+    { rank: 4, symbol: "MLBLPO", name: "Mahalaxmi Bikas Bank Ltd. Promotor Share", ltp: "195.00", pct: "−2.99%" },
+    { rank: 5, symbol: "HLICF", name: "HLI Large Cap Fund", ltp: "8.20", pct: "−2.96%" },
   ],
 };
 
@@ -548,11 +562,11 @@ export interface SearchIndexItem {
 export const SEARCH_INDEX: SearchIndexItem[] = [
   {
     id: "si-nepse",
-    title: "NEPSE Live Index — 2,601.35 (▲ +0.42 / +0.01%)",
+    title: "NEPSE Live Index — Real-Time Nepal Stock Exchange",
     url: "searlok.com/nepse",
-    snippet: "Nepal Stock Exchange at 2,601.35. Turnover Rs 3.65 Arab, 96.07 Lakh shares traded. Top gainers: SNORL, HIMSTAR, ULBSL.",
+    snippet: "Live Nepal Stock Exchange (NEPSE) index, daily change, turnover, shares traded, market breadth, top gainers and top losers.",
     category: "Market",
-    keywords: ["nepse", "share", "stock", "market", "snorl", "himstar", "turnover", "index"],
+    keywords: ["nepse", "share", "stock", "market", "mabel", "nabbc", "turnover", "index"],
     actionTool: "nepse",
   },
   {

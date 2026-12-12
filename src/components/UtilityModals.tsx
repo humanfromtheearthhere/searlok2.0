@@ -14,6 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import {
   CityWeather,
@@ -57,6 +58,8 @@ interface UtilityModalsProps {
   selectedCity: CityWeather;
   onSelectCity: (city: CityWeather) => void;
   nepseData: NepseData;
+  nepseLoading?: boolean;
+  onRefreshNepse?: () => void;
   visibleSections: Record<string, boolean>;
   onToggleSection: (key: string) => void;
   onResetSections: () => void;
@@ -103,6 +106,8 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   selectedCity,
   onSelectCity,
   nepseData,
+  nepseLoading = false,
+  onRefreshNepse,
   visibleSections,
   onToggleSection,
   onResetSections,
@@ -561,12 +566,12 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
 
         {modal.type === "nepse" && (
           <div className="space-y-4">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold text-[var(--ng-brand)]">
-                  Nepal Stock Exchange · {nepseData.asOf}
+                  Nepal Stock Exchange · {nepseData.status} · {nepseData.asOf}
                 </span>
-                <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
+                <h2 className="text-xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums mt-0.5">
                   NEPSE {nepseData.index}{" "}
                   <span
                     className={`text-sm ${
@@ -576,14 +581,35 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                     {nepseData.isUp ? "▲" : "▼"} {nepseData.change}
                   </span>
                 </h2>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-[var(--ng-sub)] tabular-nums">
+                  {nepseData.open && <span>Open: {nepseData.open}</span>}
+                  {nepseData.high && <span>High: {nepseData.high}</span>}
+                  {nepseData.low && <span>Low: {nepseData.low}</span>}
+                  {nepseData.marketCap && <span>Mkt Cap: {nepseData.marketCap}</span>}
+                  {nepseData.liveSource && <span>Source: {nepseData.liveSource}</span>}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {onRefreshNepse && (
+                  <button
+                    type="button"
+                    onClick={onRefreshNepse}
+                    disabled={nepseLoading}
+                    title="Refresh live NEPSE"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-semibold text-[var(--ng-ink-strong)] cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${nepseLoading ? "animate-spin" : ""}`} />
+                    <span>{nepseLoading ? "Updating" : "Refresh"}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-8 h-8 rounded-full hover:bg-[var(--ng-fill)] grid place-items-center text-[var(--ng-sub)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">

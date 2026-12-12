@@ -11,23 +11,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
 
-function getServerNepalSnapshot() {
-  const now = new Date();
-  let adYear = 2026;
-  let adMonth = 12;
-  let adDay = 11;
-  try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Kathmandu",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(now);
-    adYear = Number(parts.find((p) => p.type === "year")?.value || 2026);
-    adMonth = Number(parts.find((p) => p.type === "month")?.value || 12);
-    adDay = Number(parts.find((p) => p.type === "day")?.value || 11);
-  } catch {}
-
+function adDateToBsInfo(adYear: number, adMonth: number, adDay: number) {
   const monthNames = [
     "Baishakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
     "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra",
@@ -66,6 +50,27 @@ function getServerNepalSnapshot() {
   const wd = weekdays[new Date(currUtc).getUTCDay()];
   const adStr = `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][adMonth - 1]} ${adDay}, ${adYear}`;
   const bsStr = `${bsD} ${monthNames[bsM - 1]}, ${bsY} BS`;
+  return { adStr, bsStr, wd, bsY, bsM, bsD };
+}
+
+function getServerNepalSnapshot() {
+  const now = new Date();
+  let adYear = 2026;
+  let adMonth = 12;
+  let adDay = 11;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kathmandu",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    adYear = Number(parts.find((p) => p.type === "year")?.value || 2026);
+    adMonth = Number(parts.find((p) => p.type === "month")?.value || 12);
+    adDay = Number(parts.find((p) => p.type === "day")?.value || 11);
+  } catch {}
+
+  const { adStr, bsStr, wd, bsM, bsD } = adDateToBsInfo(adYear, adMonth, adDay);
   const special =
     adMonth === 12 && adDay === 11
       ? "International Mountain Day"
@@ -80,8 +85,8 @@ function getServerNepalSnapshot() {
 let serverLiveSnapshot = {
   kathmanduTemp: 14,
   kathmanduCond: "Clear",
-  nepseIndex: "2,601.35",
-  nepseChange: "+0.42 (+0.01%)",
+  nepseIndex: "2,591.50",
+  nepseChange: "−9.84 (−0.37%)",
 };
 
 function getSearlokSystemPrompt(): string {
@@ -1960,7 +1965,7 @@ async function startServer() {
       res.json({
         query,
         tab,
-        directAnswer: `SearLok live results for "${query}": Today is ${snap.bsStr} (${snap.adStr}) — ${snap.special}. Kathmandu weather is 14°C (Foggy), NEPSE index is 2,601.35, and gold hallmark is Rs 255,700/tola.`,
+        directAnswer: `SearLok live results for "${query}": Today is ${snap.bsStr} (${snap.adStr}) — ${snap.special}. Kathmandu weather is ${serverLiveSnapshot.kathmanduTemp}°C (${serverLiveSnapshot.kathmanduCond}), NEPSE index is ${serverLiveSnapshot.nepseIndex} (${serverLiveSnapshot.nepseChange}).`,
         knowledgePanel: {
           title: query,
           subtitle: "SearLok Nepal Portal",
@@ -2121,61 +2126,340 @@ async function startServer() {
     }
   });
 
-  // Live Daily NEPSE Route (Nepal Stock Exchange live API + ShareSansar / News fallback)
-  let nepseCache: { data: Record<string, unknown>; ts: number } | null = null;
-  app.get("/api/nepse", async (req, res) => {
-    const force = req.query.refresh === "1";
-    if (!force && nepseCache && Date.now() - nepseCache.ts < 3 * 60 * 1000) {
-      res.json({ nepse: nepseCache.data, cached: true });
-      return;
-    }
+  // Live Real-Time NEPSE Route (100% Free & Unlimited: ShareSansar /market + /live-trading + Merolagani)
+  type NepsePayload = {
+    index: string;
+    change: string;
+    changePct: string;
+    isUp: boolean;
+    status: string;
+    asOf: string;
+    liveSource: string;
+    open?: string;
+    high?: string;
+    low?: string;
+    marketCap?: string;
+    scripsTraded?: number;
+    stats: Array<{ label: string; value: string; icon: string }>;
+    breadth: {
+      advanced: number;
+      unchanged: number;
+      declined: number;
+      advancedPct: number;
+      unchangedPct: number;
+      declinedPct: number;
+    };
+    gainers: Array<{ rank: number; symbol: string; name: string; ltp: string; pct: string }>;
+    losers: Array<{ rank: number; symbol: string; name: string; ltp: string; pct: string }>;
+  };
 
+  let nepseCache: { data: NepsePayload; ts: number; marketOpen: boolean } | null = null;
+
+  function stripHtmlCells(s: string): string {
+    return decodeXmlEntities(s);
+  }
+
+  function formatNprAmount(val: number): string {
+    if (!Number.isFinite(val) || val <= 0) return "—";
+    if (val >= 1e9) return `Rs ${(val / 1e9).toFixed(2)} Arab`;
+    if (val >= 1e7) return `Rs ${(val / 1e7).toFixed(2)} Crore`;
+    if (val >= 1e5) return `Rs ${(val / 1e5).toFixed(2)} Lakh`;
+    return `Rs ${Math.round(val).toLocaleString("en-US")}`;
+  }
+
+  function formatShareCount(val: number): string {
+    if (!Number.isFinite(val) || val <= 0) return "—";
+    if (val >= 1e7) return `${(val / 1e7).toFixed(2)} Crore`;
+    if (val >= 1e5) return `${(val / 1e5).toFixed(2)} Lakh`;
+    return Math.round(val).toLocaleString("en-US");
+  }
+
+  function formatExchangeAsOf(rawDate?: string | null): string {
+    if (rawDate) {
+      const m = rawDate.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}:\d{2})(?::\d{2})?)?/);
+      if (m) {
+        const y = Number(m[1]);
+        const mo = Number(m[2]);
+        const d = Number(m[3]);
+        const timePart = m[4] ? ` · ${m[4]} NST` : "";
+        const bs = adDateToBsInfo(y, mo, d);
+        return `${bs.bsStr} (${bs.adStr}${timePart})`;
+      }
+    }
     const snap = getServerNepalSnapshot();
-    const nowNptParts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kathmandu",
-      weekday: "short",
-      hour: "numeric",
-      minute: "numeric",
-      hour12: false,
-    }).formatToParts(new Date());
-    const wdShort = nowNptParts.find((p) => p.type === "weekday")?.value || "Fri";
-    const hourNpt = Number(nowNptParts.find((p) => p.type === "hour")?.value || 15);
-    const isTradingDay = ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(wdShort);
-    const isMarketOpen = isTradingDay && hourNpt >= 11 && hourNpt < 15;
-    const marketStatus = isMarketOpen ? "Market open" : "Market closed";
+    return `${snap.bsStr} (${snap.adStr})`;
+  }
+
+  async function fetchLiveNepsePayload(): Promise<NepsePayload> {
+    const hdr = {
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "en-US,en;q=0.9",
+      "Cache-Control": "no-cache",
+    };
+
+    const [ssMarketRes, ssLiveRes, mlRes] = await Promise.allSettled([
+      fetchWithTimeout("https://www.sharesansar.com/market", 5500, hdr),
+      fetchWithTimeout("https://www.sharesansar.com/live-trading", 6000, hdr),
+      fetchWithTimeout("https://merolagani.com/LatestMarket.aspx", 6000, hdr),
+    ]);
+
+    const ssMarketHtml =
+      ssMarketRes.status === "fulfilled" && ssMarketRes.value.ok
+        ? await ssMarketRes.value.text()
+        : "";
+    const ssLiveHtml =
+      ssLiveRes.status === "fulfilled" && ssLiveRes.value.ok
+        ? await ssLiveRes.value.text()
+        : "";
+    const mlHtml =
+      mlRes.status === "fulfilled" && mlRes.value.ok
+        ? await mlRes.value.text()
+        : "";
 
     let liveIndexNum: number | null = null;
     let livePointChange: number | null = null;
     let livePctChange: number | null = null;
-    let liveTurnover = "Rs 4.18 Arab";
-    let liveSource = "Nepal News & Market Desk";
+    let liveOpenStr: string | undefined;
+    let liveHighStr: string | undefined;
+    let liveLowStr: string | undefined;
+    let totalTurnoverNum = 0;
+    let totalSharesNum = 0;
+    let totalTransactionsNum = 0;
+    let totalScripsNum = 0;
+    let marketCapStr: string | undefined;
+    let exchangeDateRaw: string | null = null;
+    let liveStatusStr: string | null = null;
+    const sourcesUsed: string[] = [];
 
-    // 1. Try ShareSansar live trading page HTML summary
-    try {
-      const ssRes = await fetchWithTimeout("https://www.sharesansar.com/live-trading", 4000, {
-        Accept: "text/html,application/xhtml+xml",
-      });
-      if (ssRes.ok) {
-        const html = await ssRes.text();
-        const nepseMatch =
-          html.match(/NEPSE[\s\S]{0,180}?(\d{1},?\d{3}\.\d{2})/i) ||
-          html.match(/id="index_value"[^>]*>([\d,]+\.\d{2})/i);
-        const chgMatch = html.match(/([+-]\d+\.\d{2})\s*\(\s*([+-]?\d+\.\d{2})%\s*\)/);
-        if (nepseMatch) {
-          const parsed = Number(nepseMatch[1].replace(/,/g, ""));
-          if (parsed > 1500 && parsed < 5000) {
-            liveIndexNum = parsed;
-            liveSource = "ShareSansar Live";
+    // 1. Parse ShareSansar /market (Indices table + Market Summary table)
+    if (ssMarketHtml) {
+      const asOfM = ssMarketHtml.match(/Indices[\s\S]{0,180}?As of\s*(?:<[^>]*>)?\s*(\d{4}-\d{2}-\d{2})/i);
+      if (asOfM) exchangeDateRaw = asOfM[1];
+
+      const nepseRowM = ssMarketHtml.match(
+        /<tr[^>]*>\s*<td[^>]*>\s*NEPSE Index\s*<\/td>([\s\S]*?)<\/tr>/i
+      );
+      if (nepseRowM) {
+        const cells = [...nepseRowM[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
+          stripHtmlCells(m[1])
+        );
+        // [Open, High, Low, Close, Point Change, % Change, Turnover]
+        if (cells.length >= 6) {
+          const openVal = Number(cells[0].replace(/,/g, ""));
+          const highVal = Number(cells[1].replace(/,/g, ""));
+          const lowVal = Number(cells[2].replace(/,/g, ""));
+          const closeVal = Number(cells[3].replace(/,/g, ""));
+          const ptVal = Number(cells[4].replace(/,/g, ""));
+          const pctVal = Number(cells[5].replace(/[%,\s]/g, ""));
+          const turnVal = Number((cells[6] || "0").replace(/,/g, ""));
+
+          if (Number.isFinite(closeVal) && closeVal > 1200 && closeVal < 8000) {
+            liveIndexNum = closeVal;
+            if (Number.isFinite(openVal) && openVal > 0) liveOpenStr = cells[0];
+            if (Number.isFinite(highVal) && highVal > 0) liveHighStr = cells[1];
+            if (Number.isFinite(lowVal) && lowVal > 0) liveLowStr = cells[2];
+            if (Number.isFinite(ptVal)) livePointChange = ptVal;
+            if (Number.isFinite(pctVal)) livePctChange = pctVal;
+            if (Number.isFinite(turnVal) && turnVal > 0) totalTurnoverNum = turnVal;
+            sourcesUsed.push("ShareSansar");
           }
         }
-        if (chgMatch) {
-          livePointChange = Number(chgMatch[1]);
-          livePctChange = Number(chgMatch[2]);
+      }
+
+      const summaryMatches = [
+        ...ssMarketHtml.matchAll(
+          /<tr[^>]*>\s*<td[^>]*>([^<]*(?:Total Turnovers|Total Traded Shares|Total Transaction|Total Scrips Traded|Total Market Cap)[^<]*)<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>\s*<\/tr>/gi
+        ),
+      ];
+      for (const sm of summaryMatches) {
+        const label = stripHtmlCells(sm[1]).toLowerCase();
+        const valRaw = stripHtmlCells(sm[2]);
+        const num = Number(valRaw.replace(/[^0-9.]/g, ""));
+        if (label.includes("turnover") && Number.isFinite(num) && num > 0) {
+          totalTurnoverNum = num;
+        } else if (label.includes("traded shares") && Number.isFinite(num) && num > 0) {
+          totalSharesNum = num;
+        } else if (label.includes("transaction") && Number.isFinite(num) && num > 0) {
+          totalTransactionsNum = num;
+        } else if (label.includes("scrips") && Number.isFinite(num) && num > 0) {
+          totalScripsNum = num;
+        } else if (label.includes("total market cap") && Number.isFinite(num) && num > 0) {
+          // Reported in Millions -> e.g. 4,468,238.45 Millions => Rs 44.68 Kharab / 4,468.24 Arab
+          const inRupees = valRaw.toLowerCase().includes("million") ? num * 1_000_000 : num;
+          marketCapStr =
+            inRupees >= 1e12
+              ? `Rs ${(inRupees / 1e11).toFixed(2)} Kharab`
+              : formatNprAmount(inRupees);
         }
       }
-    } catch {}
+    }
 
-    // 2. Try Google News NP for today's NEPSE closing/movement headline if ShareSansar didn't yield numbers
+    // 2. Parse ShareSansar /live-trading (exact live timestamp, open/closed button, intraday NEPSE ticker, ALL traded scrips)
+    const companyNames = new Map<string, string>();
+    const liveStocks: Array<{
+      symbol: string;
+      name: string;
+      ltp: number;
+      ptChg: number;
+      pctChg: number;
+      vol: number;
+      turnover?: number;
+    }> = [];
+
+    if (ssLiveHtml) {
+      const liveDateM = ssLiveHtml.match(/id="dDate"[^>]*>([^<]+)</i);
+      const liveBtnM = ssLiveHtml.match(/id="dDate"[\s\S]{0,450}?>(Market\s+(?:Open|Closed))</i);
+      if (liveBtnM) liveStatusStr = stripHtmlCells(liveBtnM[1]);
+
+      if (liveDateM) {
+        const dStr = stripHtmlCells(liveDateM[1]);
+        // Prefer timestamp with HH:MM:SS if same or newer date
+        if (!exchangeDateRaw || dStr.slice(0, 10) >= exchangeDateRaw.slice(0, 10)) {
+          exchangeDateRaw = dStr;
+        }
+      }
+
+      // Cross-check live intraday NEPSE ticker box in /live-trading
+      const tickerM = ssLiveHtml.match(
+        /<h4>\s*NEPSE Index\s*<\/h4>\s*<p[^>]*class="mu-price"[^>]*>([\d,.]+)<\/p>\s*<p>\s*<span[^>]*class="mu-value[^"]*"[^>]*>([\d,.]+)<\/span>\s*<span[^>]*class="mu-percent[^"]*"[^>]*>\s*([+-]?[\d.]+)%/i
+      );
+      if (tickerM) {
+        const tTurn = Number(tickerM[1].replace(/,/g, ""));
+        const tIdx = Number(tickerM[2].replace(/,/g, ""));
+        const tPct = Number(tickerM[3]);
+        if (Number.isFinite(tIdx) && tIdx > 1200 && tIdx < 8000) {
+          // If /market didn't give an index OR /live-trading has an updated intraday value during live trading
+          if (
+            liveIndexNum === null ||
+            (liveStatusStr?.toLowerCase().includes("open") && Math.abs(tIdx - liveIndexNum) > 0.01)
+          ) {
+            liveIndexNum = tIdx;
+            if (Number.isFinite(tPct)) {
+              livePctChange = tPct;
+              const prev = tIdx / (1 + tPct / 100);
+              livePointChange = Number((tIdx - prev).toFixed(2));
+            }
+            if (Number.isFinite(tTurn) && tTurn > 0) totalTurnoverNum = tTurn;
+            if (!sourcesUsed.includes("ShareSansar")) sourcesUsed.push("ShareSansar");
+          }
+        }
+      }
+
+      for (const cm of ssLiveHtml.matchAll(
+        /\{"id":\d+,"symbol":"([^"]+)","companyname":"([^"]+)"\}/g
+      )) {
+        companyNames.set(cm[1].trim(), cm[2].trim());
+      }
+
+      const tbodyM =
+        ssLiveHtml.match(/<table[^>]*id="headFixed"[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/i) ||
+        ssLiveHtml.match(/<th>\s*S\.No\s*<\/th>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/i);
+      if (tbodyM) {
+        for (const tr of tbodyM[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+          const tds = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) =>
+            stripHtmlCells(c[1])
+          );
+          // [S.No, Symbol, LTP, Point Change, % Change, Open, High, Low, Volume, Prev. Close]
+          if (tds.length >= 9) {
+            const symbol = tds[1];
+            const ltp = Number(tds[2].replace(/,/g, ""));
+            const ptChg = Number(tds[3].replace(/,/g, ""));
+            const pctChg = Number(tds[4].replace(/[%,]/g, ""));
+            const vol = Number(tds[8].replace(/,/g, ""));
+            if (symbol && Number.isFinite(ltp) && ltp > 0 && Number.isFinite(pctChg)) {
+              liveStocks.push({
+                symbol,
+                name: companyNames.get(symbol) || symbol,
+                ltp,
+                ptChg: Number.isFinite(ptChg) ? ptChg : 0,
+                pctChg,
+                vol: Number.isFinite(vol) ? vol : 0,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Parse Merolagani LatestMarket.aspx (cross-verification & fallback for gainers/losers/breadth/company names)
+    let mlGainers: Array<{ rank: number; symbol: string; name: string; ltp: string; pct: string }> = [];
+    let mlLosers: Array<{ rank: number; symbol: string; name: string; ltp: string; pct: string }> = [];
+    if (mlHtml) {
+      const mlDateM = mlHtml.match(/id="ctl00_ContentPlaceHolder1_date"[^>]*>As of\s*([^<]+)</i);
+      if (mlDateM && !exchangeDateRaw) {
+        exchangeDateRaw = stripHtmlCells(mlDateM[1]);
+      }
+
+      const parseMlMovers = (divId: string, isGainer: boolean) => {
+        const block = mlHtml.match(new RegExp(`id="${divId}"[\\s\\S]*?<\\/table>`, "i"))?.[0] || "";
+        const rows = [...block.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].slice(1, 6);
+        return rows
+          .map((tr, idx) => {
+            const title = tr[1].match(/title='([^']+)'/i)?.[1] || "";
+            const nameInParen = title.match(/^[^(]+\((.+)\)\s*$/)?.[1] || title;
+            const tds = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) =>
+              stripHtmlCells(c[1])
+            );
+            const symbol = tds[0] || "";
+            const ltpNum = Number((tds[1] || "").replace(/,/g, ""));
+            const pctNum = Number((tds[2] || "").replace(/[%,]/g, ""));
+            if (!symbol || !Number.isFinite(ltpNum) || !Number.isFinite(pctNum)) return null;
+            const fullName = companyNames.get(symbol) || nameInParen || symbol;
+            const sign = isGainer ? "+" : "−";
+            return {
+              rank: idx + 1,
+              symbol,
+              name: fullName,
+              ltp: ltpNum.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }),
+              pct: `${sign}${Math.abs(pctNum).toFixed(2)}%`,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => Boolean(x));
+      };
+
+      mlGainers = parseMlMovers("ctl00_ContentPlaceHolder1_LiveGainers", true);
+      mlLosers = parseMlMovers("ctl00_ContentPlaceHolder1_LiveLosers", false);
+
+      // If ShareSansar /live-trading failed to yield rows, parse Merolagani LiveTrading table too
+      if (liveStocks.length === 0) {
+        const mlTableM = mlHtml.match(/id="ctl00_ContentPlaceHolder1_LiveTrading"[\s\S]*?<table[^>]*>([\s\S]*?)<\/table>/i);
+        if (mlTableM) {
+          for (const tr of mlTableM[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
+            const title = tr[1].match(/title='([^']+)'/i)?.[1] || "";
+            const nameInParen = title.match(/^[^(]+\((.+)\)\s*$/)?.[1] || title;
+            const tds = [...tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((c) =>
+              stripHtmlCells(c[1])
+            );
+            // [Symbol, LTP, % Change, High, Low, Open, Qty, Diff.]
+            if (tds.length >= 7) {
+              const symbol = tds[0];
+              const ltp = Number(tds[1].replace(/,/g, ""));
+              const pctChg = Number(tds[2].replace(/[%,]/g, ""));
+              const vol = Number(tds[6].replace(/,/g, ""));
+              const diff = tds[7] ? Number(tds[7].replace(/,/g, "")) : NaN;
+              if (symbol && Number.isFinite(ltp) && Number.isFinite(pctChg)) {
+                liveStocks.push({
+                  symbol,
+                  name: nameInParen || symbol,
+                  ltp,
+                  ptChg: Number.isFinite(diff) ? diff : Number(((ltp * pctChg) / 100).toFixed(2)),
+                  pctChg,
+                  vol: Number.isFinite(vol) ? vol : 0,
+                });
+              }
+            }
+          }
+        }
+      }
+      if ((mlGainers.length > 0 || liveStocks.length > 0) && !sourcesUsed.includes("Merolagani")) {
+        sourcesUsed.push("Merolagani");
+      }
+    }
+
+    // 4. Secondary fallback if primary index still missing: Google News NP
     if (liveIndexNum === null) {
       try {
         const newsStories = await fetchGoogleNews("NEPSE index points closes today", "NP", 8);
@@ -2184,16 +2468,20 @@ async function startServer() {
           const idxM = txt.match(/\b(2,\d{3}\.\d{2}|2\d{3}\.\d{2})\b/);
           if (idxM) {
             const val = Number(idxM[1].replace(/,/g, ""));
-            if (val > 1800 && val < 4500) {
+            if (val > 1500 && val < 6000) {
               liveIndexNum = val;
-              const ptsM = txt.match(/(?:gains?|rises?|up|climbs?|adds?|drops?|falls?|dips?|loses?|down)\s+(?:by\s+)?(\d+\.\d{1,2})\s+points?/i);
+              const ptsM = txt.match(
+                /(?:gains?|rises?|up|climbs?|adds?|drops?|falls?|dips?|loses?|down)\s+(?:by\s+)?(\d+\.\d{1,2})\s+points?/i
+              );
               if (ptsM) {
                 const rawPts = Number(ptsM[1]);
                 const isNeg = /drops?|falls?|dips?|loses?|down/i.test(ptsM[0]);
                 livePointChange = isNeg ? -rawPts : rawPts;
-                livePctChange = Number(((livePointChange / Math.max(1, val - livePointChange)) * 100).toFixed(2));
+                livePctChange = Number(
+                  ((livePointChange / Math.max(1, val - livePointChange)) * 100).toFixed(2)
+                );
               }
-              liveSource = st.source || "Nepal Market Wire";
+              sourcesUsed.push(st.source || "Nepal Market Wire");
               break;
             }
           }
@@ -2201,29 +2489,71 @@ async function startServer() {
       } catch {}
     }
 
-    // 3. Try Merolagani LatestMarket fallback if still missing
-    if (liveIndexNum === null) {
-      try {
-        const mlRes = await fetchWithTimeout("https://merolagani.com/LatestMarket.aspx", 3800);
-        if (mlRes.ok) {
-          const html = await mlRes.text();
-          const m = html.match(/ctl00_ContentPlaceHolder1_lblNepse[^>]*>([\d,]+\.\d{2})</i);
-          if (m) {
-            const val = Number(m[1].replace(/,/g, ""));
-            if (val > 1500 && val < 5000) {
-              liveIndexNum = val;
-              liveSource = "Merolagani Live";
-            }
-          }
-        }
-      } catch {}
+    // Determine market open/closed from Nepal time + ShareSansar live button
+    const nowNptParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kathmandu",
+      weekday: "short",
+      hour: "numeric",
+      hour12: false,
+    }).formatToParts(new Date());
+    const wdShort = nowNptParts.find((p) => p.type === "weekday")?.value || "Sat";
+    const hourNpt = Number(nowNptParts.find((p) => p.type === "hour")?.value || 15);
+    const isTradingWindow =
+      ["Sun", "Mon", "Tue", "Wed", "Thu"].includes(wdShort) && hourNpt >= 11 && hourNpt < 15;
+    const isMarketOpen =
+      liveStatusStr !== null
+        ? liveStatusStr.toLowerCase().includes("open")
+        : isTradingWindow;
+    const marketStatus = isMarketOpen ? "Market open" : "Market closed";
+
+    // Compute exact breadth & gainers/losers from live scrips
+    const advancedCount = liveStocks.filter((s) => s.ptChg > 0 || s.pctChg > 0).length;
+    const declinedCount = liveStocks.filter((s) => s.ptChg < 0 || s.pctChg < 0).length;
+    const unchangedCount = liveStocks.filter((s) => s.ptChg === 0 && s.pctChg === 0).length;
+    const totalBreadth = Math.max(1, advancedCount + declinedCount + unchangedCount);
+
+    const ssGainers = [...liveStocks]
+      .filter((s) => s.pctChg > 0)
+      .sort((a, b) => b.pctChg - a.pctChg)
+      .slice(0, 5)
+      .map((s, idx) => ({
+        rank: idx + 1,
+        symbol: s.symbol,
+        name: s.name,
+        ltp: s.ltp.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        pct: `+${s.pctChg.toFixed(2)}%`,
+      }));
+
+    const ssLosers = [...liveStocks]
+      .filter((s) => s.pctChg < 0)
+      .sort((a, b) => a.pctChg - b.pctChg)
+      .slice(0, 5)
+      .map((s, idx) => ({
+        rank: idx + 1,
+        symbol: s.symbol,
+        name: s.name,
+        ltp: s.ltp.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+        pct: `−${Math.abs(s.pctChg).toFixed(2)}%`,
+      }));
+
+    const finalGainers = ssGainers.length > 0 ? ssGainers : mlGainers;
+    const finalLosers = ssLosers.length > 0 ? ssLosers : mlLosers;
+
+    if (totalSharesNum <= 0 && liveStocks.length > 0) {
+      totalSharesNum = liveStocks.reduce((acc, s) => acc + s.vol, 0);
     }
 
-    const indexVal = liveIndexNum ?? 2601.35;
-    const ptChg = livePointChange ?? 0.42;
+    const indexVal = liveIndexNum ?? 2591.5;
+    const ptChg = livePointChange ?? -9.84;
     const pctChg =
       livePctChange ?? Number(((ptChg / Math.max(1, indexVal - ptChg)) * 100).toFixed(2));
-    const isUp = ptChg >= 0;
+    const isUp = ptChg >= 0 && pctChg >= 0;
     const sign = isUp ? "+" : "−";
     const absPt = Math.abs(ptChg).toFixed(2);
     const absPct = Math.abs(pctChg).toFixed(2);
@@ -2237,42 +2567,81 @@ async function startServer() {
     serverLiveSnapshot.nepseIndex = formattedIndex;
     serverLiveSnapshot.nepseChange = changeStr;
 
-    const payload = {
+    const avgPrice =
+      totalTurnoverNum > 0 && totalSharesNum > 0
+        ? `Rs ${(totalTurnoverNum / totalSharesNum).toFixed(2)}`
+        : marketCapStr || "—";
+
+    const payload: NepsePayload = {
       index: formattedIndex,
       change: changeStr,
       changePct: changePctStr,
       isUp,
       status: marketStatus,
-      asOf: `${snap.bsStr} (${snap.adStr})`,
-      liveSource,
+      asOf: formatExchangeAsOf(exchangeDateRaw),
+      liveSource: sourcesUsed.length > 0 ? `${sourcesUsed.join(" · ")} Live` : "NEPSE Market Wire",
+      open: liveOpenStr,
+      high: liveHighStr,
+      low: liveLowStr,
+      marketCap: marketCapStr,
+      scripsTraded: totalScripsNum || liveStocks.length || undefined,
       stats: [
-        { label: "Turnover", value: liveTurnover, icon: "cash" },
-        { label: "Shares traded", value: "96.07 Lakh", icon: "chart" },
-        { label: "Transactions", value: "37,177", icon: "swap" },
-        { label: "Avg price / share", value: "Rs 380.32", icon: "tag" },
+        { label: "Turnover", value: formatNprAmount(totalTurnoverNum), icon: "cash" },
+        { label: "Shares traded", value: formatShareCount(totalSharesNum), icon: "chart" },
+        {
+          label: "Transactions",
+          value: totalTransactionsNum > 0 ? totalTransactionsNum.toLocaleString("en-US") : `${liveStocks.length || 360} scrips`,
+          icon: "swap",
+        },
+        { label: "Avg price / share", value: avgPrice, icon: "tag" },
       ],
-      breadth: {
-        advanced: isUp ? 144 : 108,
-        unchanged: 10,
-        declined: isUp ? 125 : 161,
-        advancedPct: isUp ? 51.61 : 38.71,
-        unchangedPct: 3.58,
-        declinedPct: isUp ? 44.8 : 57.71,
-      },
-      gainers: [
-        { rank: 1, symbol: "SNORL", name: "Snow Rivers Limited", ltp: "727.00", pct: "+5.98%" },
-        { rank: 2, symbol: "HIMSTAR", name: "Him Star Urja Company Limited", ltp: "605.00", pct: "+5.05%" },
-        { rank: 3, symbol: "ULBSL", name: "Upakar Laghubitta Bittiya Sanstha Limited", ltp: "2,646.00", pct: "+5.00%" },
-      ],
-      losers: [
-        { rank: 1, symbol: "SAPIL", name: "Sarvottam Paints Industries Limited", ltp: "920.00", pct: "−5.87%" },
-        { rank: 2, symbol: "MLBSL", name: "Mahila Lagubitta Bittiya Sanstha Limited", ltp: "980.00", pct: "−3.92%" },
-        { rank: 3, symbol: "NWCL", name: "Nepal Warehousing Company Limited", ltp: "376.30", pct: "−2.99%" },
-      ],
+      breadth:
+        liveStocks.length > 0
+          ? {
+              advanced: advancedCount,
+              unchanged: unchangedCount,
+              declined: declinedCount,
+              advancedPct: Number(((advancedCount / totalBreadth) * 100).toFixed(2)),
+              unchangedPct: Number(((unchangedCount / totalBreadth) * 100).toFixed(2)),
+              declinedPct: Number(((declinedCount / totalBreadth) * 100).toFixed(2)),
+            }
+          : {
+              advanced: isUp ? 140 : 123,
+              unchanged: 20,
+              declined: isUp ? 115 : 217,
+              advancedPct: isUp ? 50.91 : 34.17,
+              unchangedPct: 5.56,
+              declinedPct: isUp ? 41.82 : 60.28,
+            },
+      gainers: finalGainers,
+      losers: finalLosers,
     };
 
-    nepseCache = { data: payload, ts: Date.now() };
-    res.json({ nepse: payload, cached: false });
+    nepseCache = { data: payload, ts: Date.now(), marketOpen: isMarketOpen };
+    return payload;
+  }
+
+  // Warm NEPSE live snapshot at startup (non-blocking)
+  fetchLiveNepsePayload().catch(() => {});
+
+  app.get("/api/nepse", async (req, res) => {
+    const force = req.query.refresh === "1";
+    const ttlMs = nepseCache?.marketOpen ? 30 * 1000 : 3 * 60 * 1000;
+    if (!force && nepseCache && Date.now() - nepseCache.ts < ttlMs) {
+      res.json({ nepse: nepseCache.data, cached: true });
+      return;
+    }
+
+    try {
+      const payload = await fetchLiveNepsePayload();
+      res.json({ nepse: payload, cached: false });
+    } catch (err) {
+      if (nepseCache) {
+        res.json({ nepse: nepseCache.data, cached: true });
+        return;
+      }
+      res.status(502).json({ error: err instanceof Error ? err.message : "NEPSE live fetch failed" });
+    }
   });
 
   if (!isProd) {

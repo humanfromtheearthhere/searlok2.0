@@ -176,7 +176,7 @@ service cloud.firestore {
         allow get: if isValidId(uid)
           && isValidId(searchId)
           && isOwner(uid)
-          && existing().userId == request.auth.uid;
+          && (resource == null || existing().userId == request.auth.uid);
 
         allow create: if isVerified()
           && isValidId(uid)
@@ -204,7 +204,7 @@ service cloud.firestore {
           && isValidId(uid)
           && isValidId(searchId)
           && isOwner(uid)
-          && existing().userId == request.auth.uid;
+          && (resource == null || existing().userId == request.auth.uid);
       }
     }
   }

@@ -131,13 +131,17 @@ interface LiveSearchPayload {
 interface SearchHomeProps {
   lang: LangCode;
   activeQuery: string;
-  onSearchSubmit: (q: string) => void;
+  activeTab?: SearchTab;
+  onTabChange?: (tab: SearchTab) => void;
+  onSearchSubmit: (q: string, tabOverride?: SearchTab) => void;
   onClearSearch: () => void;
   onGoDiscover: () => void;
   onOpenBhotu: (q?: string) => void;
   onOpenTool: (tool: string) => void;
   selectedCity: CityWeather;
   nepseData: NepseData;
+  nepseLoading?: boolean;
+  onRefreshNepse?: () => void;
   recentSearches: string[];
   onClearRecent: () => void;
   onRemoveRecent: (q: string) => void;
@@ -302,6 +306,8 @@ const ResultThumbnail: React.FC<{
 export const SearchHome: React.FC<SearchHomeProps> = ({
   lang,
   activeQuery,
+  activeTab,
+  onTabChange,
   onSearchSubmit,
   onClearSearch,
   onGoDiscover,
@@ -309,6 +315,8 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
   onOpenTool,
   selectedCity,
   nepseData,
+  nepseLoading = false,
+  onRefreshNepse,
   recentSearches,
   onClearRecent,
   onRemoveRecent,
@@ -337,7 +345,12 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
   const [input, setInput] = useState(activeQuery);
   const [isOpen, setIsOpen] = useState(false);
   const [iconHubOpen, setIconHubOpen] = useState(false);
-  const [searchTab, setSearchTab] = useState<SearchTab>("All");
+  const [internalTab, setInternalTab] = useState<SearchTab>(activeTab || "All");
+  const searchTab = activeTab ?? internalTab;
+  const setSearchTab = (nextTab: SearchTab) => {
+    setInternalTab(nextTab);
+    onTabChange?.(nextTab);
+  };
 
   const [trendRegion, setTrendRegion] = useState<"nepal" | "global">("nepal");
 
@@ -359,14 +372,14 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
   const pendingTabRef = useRef<SearchTab | null>(null);
   const resultsCacheRef = useRef<Map<string, LiveSearchPayload>>(new Map());
 
-  // Reset tab to All (or requested sidebar tab) when a brand new query is entered
+  // Sync input and tab when query changes (preserving controlled activeTab for deep links)
   useEffect(() => {
     setInput(activeQuery);
     if (pendingTabRef.current) {
       setSearchTab(pendingTabRef.current);
       pendingTabRef.current = null;
-    } else {
-      setSearchTab("All");
+    } else if (!activeTab) {
+      setInternalTab("All");
     }
     setExpandedFaq(0);
     setSelectedMapIdx(0);
@@ -457,7 +470,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
   // ======================== LIVE SEARCH RESULTS VIEW ========================
   if (activeQuery) {
     const normalized = activeQuery.toLowerCase();
-    const isNepseQuery = /\b(nepse|share market|stock market|snorl|himstar)\b/.test(normalized);
+    const isNepseQuery = /\b(nepse|nepal stock|share market|stock market|top gainers|top losers|mabel|nabbc)\b/.test(normalized);
     const isPatroQuery = /\b(patro|miti|mangsir|2083|nepali date|nepali calendar)\b/.test(normalized);
     const isRateQuery = /\b(petrol|diesel|lpg|gold price|silver price|gold rate)\b/.test(normalized);
 
@@ -695,10 +708,10 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
                 <div className="space-y-4 min-w-0">
               {/* Contextual SearLok Live Nepal Cards (shown alongside real web results when relevant) */}
               {isNepseQuery && (
-                <div className="rounded-[12px] bg-[var(--ng-card)] p-4 sm:p-5 border border-[var(--ng-line)] flex items-center justify-between gap-3">
+                <div className="rounded-[12px] bg-[var(--ng-card)] p-4 sm:p-5 border border-[var(--ng-line)] flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold text-[var(--ng-sub)]">
-                      SearLok NEPSE Live · {nepseData.asOf}
+                      SearLok NEPSE Live · {nepseData.status} · {nepseData.asOf}
                     </div>
                     <div className="flex items-baseline gap-2.5 mt-1">
                       <span className="text-2xl font-extrabold text-[var(--ng-ink-strong)] tabular-nums">
@@ -712,14 +725,33 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
                         {nepseData.isUp ? "▲" : "▼"} {nepseData.change}
                       </span>
                     </div>
+                    {nepseData.liveSource && (
+                      <div className="text-[11px] text-[var(--ng-sub)] mt-0.5">
+                        Source: {nepseData.liveSource}
+                      </div>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onOpenTool("nepse")}
-                    className="px-3.5 py-2 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] cursor-pointer shrink-0"
-                  >
-                    Open NEPSE Board
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onRefreshNepse && (
+                      <button
+                        type="button"
+                        onClick={onRefreshNepse}
+                        disabled={nepseLoading}
+                        title="Refresh live NEPSE"
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-semibold text-[var(--ng-ink-strong)] cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${nepseLoading ? "animate-spin" : ""}`} />
+                        <span>{nepseLoading ? "Updating" : "Refresh"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onOpenTool("nepse")}
+                      className="px-3.5 py-2 rounded-full bg-[var(--ng-fill)] hover:bg-[var(--ng-fill-2)] text-xs font-bold text-[var(--ng-ink-strong)] cursor-pointer shrink-0"
+                    >
+                      Open NEPSE Board
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -1765,7 +1797,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
     const q = input.trim();
     if (q) {
       pendingTabRef.current = tab;
-      onSearchSubmit(q);
+      onSearchSubmit(q, tab);
       return;
     }
     if (tab === "All") {
@@ -1784,7 +1816,7 @@ export const SearchHome: React.FC<SearchHomeProps> = ({
       Nepal: "Nepal",
     };
     pendingTabRef.current = tab;
-    onSearchSubmit(defaultQueries[tab]);
+    onSearchSubmit(defaultQueries[tab], tab);
   };
 
   return (

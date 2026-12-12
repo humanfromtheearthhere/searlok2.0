@@ -460,8 +460,11 @@ export async function seedInitialSearches(
   if (limited.length === 0) return;
 
   const batch = writeBatch(db);
+  const seenDocIds = new Set<string>();
   for (const qText of limited) {
     const searchId = makeSearchDocId(qText);
+    if (seenDocIds.has(searchId)) continue;
+    seenDocIds.add(searchId);
     const ref = doc(db, "users", uid, "searches", searchId);
     batch.set(ref, {
       userId: uid,

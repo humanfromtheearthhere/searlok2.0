@@ -122,8 +122,11 @@ function stripTags(str: string): string {
   return (str || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+let latestLiveNepse: NepseData | null = null;
+
 function buildDynamicSystemPrompt(lang: LangCode): string {
   const cal = getTodayNepaliCalendar();
+  const nepseSnap = latestLiveNepse || NEPSE_DATA;
   const langLine =
     lang === "ne"
       ? "Respond in natural, warm Nepali (Devanagari script) unless the user wrote exclusively in English."
@@ -132,7 +135,7 @@ function buildDynamicSystemPrompt(lang: LangCode): string {
   return `You are PUNTE (पुन्टे), the friendly AI assistant built into SearLok (searlok.com) — Nepal's homegrown search engine & internet portal.
 Today's exact date in Nepal: ${cal.bsFull} (${cal.weekdayEn} / ${cal.weekdayNe}), Gregorian AD: ${cal.adFormatted}, Nepal Sambat: ${cal.nepalSambat}, Tithi: ${cal.tithiLineEn}.
 What is special today: ${cal.specialToday.title} (${cal.specialToday.description}).
-Portal snapshot: Kathmandu 14°C, NEPSE Index 2,601.35 (+0.01%), Gold Hallmark Rs 255,700/tola, Petrol Rs 200/L.
+Portal snapshot: Kathmandu 14°C, NEPSE Index ${nepseSnap.index} (${nepseSnap.change}, as of ${nepseSnap.asOf}), Gold Hallmark Rs 255,700/tola, Petrol Rs 200/L.
 Guidelines:
 - Welcome greetings like Hi, Hello, Namaste naturally and warmly!
 - Answer questions about SearLok features (Patro, Weather, NEPSE, News, Search, Cricket, Cinema, Radio, Horoscope) as well as general world knowledge, science, coding, and current affairs.
