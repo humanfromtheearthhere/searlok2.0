@@ -6,10 +6,12 @@ import { useLiveNepalCalendar } from "../utils/nepaliCalendar";
 interface FooterProps {
   lang: LangCode;
   onOpenInfoPage: (title: string) => void;
+  onOpenDevelopers?: () => void;
 }
 
 const SITE_LINKS = [
   "About",
+  "Developers",
   "Help",
   "Contact Us",
   "Send feedback",
@@ -23,7 +25,11 @@ const POLICY_LINKS = [
   "Disclaimer",
 ];
 
-export const Footer: React.FC<FooterProps> = ({ lang, onOpenInfoPage }) => {
+export const Footer: React.FC<FooterProps> = ({
+  lang,
+  onOpenInfoPage,
+  onOpenDevelopers,
+}) => {
   const t = COPY[lang];
   const cal = useLiveNepalCalendar();
 
@@ -80,7 +86,13 @@ export const Footer: React.FC<FooterProps> = ({ lang, onOpenInfoPage }) => {
               )}
               <button
                 type="button"
-                onClick={() => onOpenInfoPage(link)}
+                onClick={() => {
+                  if (link === "Developers" && onOpenDevelopers) {
+                    onOpenDevelopers();
+                  } else {
+                    onOpenInfoPage(link);
+                  }
+                }}
                 className="py-1 px-0.5 text-[13px] font-medium text-[var(--ng-sub)] hover:text-[var(--ng-ink-strong)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {link}

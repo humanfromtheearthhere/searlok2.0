@@ -2666,6 +2666,11 @@ async function startServer() {
       "/signin",
       "/login",
       "/signup",
+      "/developer",
+      "/developers",
+      "/dev",
+      "/docs",
+      "/api-docs",
     ]);
     app.use(express.static(distDir));
     app.get("*", (req, res) => {

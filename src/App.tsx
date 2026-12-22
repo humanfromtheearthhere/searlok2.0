@@ -8,6 +8,7 @@ import { BhotuModal } from "./components/BhotuModal";
 import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
 import { AuthPage } from "./components/AuthPage";
 import { NotFoundPage } from "./components/NotFoundPage";
+import { DeveloperPage } from "./components/DeveloperPage";
 import {
   CITIES_WEATHER,
   CityWeather,
@@ -93,7 +94,35 @@ const VALID_APP_PATHS = new Set([
   "/signin",
   "/login",
   "/signup",
+  "/developer",
+  "/developers",
+  "/dev",
+  "/docs",
+  "/api-docs",
 ]);
+
+const DEVELOPER_PATHS = new Set([
+  "/developer",
+  "/developers",
+  "/dev",
+  "/docs",
+  "/api-docs",
+]);
+
+function isDeveloperSubdomain(hostname: string): boolean {
+  const host = (hostname || "").trim().toLowerCase();
+  return host.startsWith("developer.") || host.startsWith("dev.");
+}
+
+function isDeveloperSearchQuery(raw: string): boolean {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
+  if (!cleaned) return false;
+  return /^(developer|dev)\.searlok\.[a-z0-9.-]+$/i.test(cleaned);
+}
 
 function readRouteUrlState(): {
   q: string;
@@ -101,6 +130,7 @@ function readRouteUrlState(): {
   notFoundPath: string | null;
   initialSpace: SpaceMode;
   initialAuth: boolean;
+  initialDeveloper: boolean;
 } {
   if (typeof window === "undefined") {
     return {
@@ -109,6 +139,7 @@ function readRouteUrlState(): {
       notFoundPath: null,
       initialSpace: "search",
       initialAuth: false,
+      initialDeveloper: false,
     };
   }
   try {
@@ -120,6 +151,29 @@ function readRouteUrlState(): {
     const normalizedTab = Array.from(VALID_APP_SEARCH_TABS).find(
       (t) => t.toLowerCase() === rawTab.toLowerCase()
     );
+    const onDevHost = isDeveloperSubdomain(window.location.hostname);
+
+    if (onDevHost && (normPath === "/" || normPath === "/index.html") && !rawQ) {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: true,
+      };
+    }
+
+    if (DEVELOPER_PATHS.has(normPath) || isDeveloperSearchQuery(rawQ)) {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: true,
+      };
+    }
 
     if (!VALID_APP_PATHS.has(normPath)) {
       return {
@@ -128,6 +182,7 @@ function readRouteUrlState(): {
         notFoundPath: `${rawPathname}${window.location.search}`,
         initialSpace: "search",
         initialAuth: false,
+        initialDeveloper: false,
       };
     }
 
@@ -141,6 +196,7 @@ function readRouteUrlState(): {
         normPath === "/signin" ||
         normPath === "/login" ||
         normPath === "/signup",
+      initialDeveloper: false,
     };
   } catch {
     return {
@@ -149,6 +205,7 @@ function readRouteUrlState(): {
       notFoundPath: null,
       initialSpace: "search",
       initialAuth: false,
+      initialDeveloper: false,
     };
   }
 }
@@ -309,6 +366,9 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [showAuthPage, setShowAuthPage] = useState(initialUrl.initialAuth);
+  const [showDeveloperPage, setShowDeveloperPage] = useState(
+    initialUrl.initialDeveloper
+  );
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -454,21 +514,24 @@ export default function App() {
     visibleSections,
   ]);
 
-  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs & 404 routes
+  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs, Developer portal & 404 routes
   useEffect(() => {
-    if (notFoundPath) {
+    if (showDeveloperPage) {
+      document.title = "SearLok Developers — APIs & Search Docs";
+    } else if (notFoundPath) {
       document.title = "Error 404 (Not Found)!! — SearLok";
     } else if (searchQuery.trim()) {
       document.title = `${searchQuery.trim()} - SearLok Search`;
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [notFoundPath, searchQuery]);
+  }, [showDeveloperPage, notFoundPath, searchQuery]);
 
   useEffect(() => {
     const onPopState = () => {
       const next = readRouteUrlState();
       setNotFoundPath(next.notFoundPath);
+      setShowDeveloperPage(next.initialDeveloper);
       setSearchQuery(next.q);
       setSearchTab(next.tab);
       setShowAuthPage(next.initialAuth);
@@ -478,6 +541,7 @@ export default function App() {
       if (next.q) {
         setSpace("search");
         setShowAuthPage(false);
+        setShowDeveloperPage(false);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -505,11 +569,31 @@ export default function App() {
     window.setTimeout(() => setThemeRolling(false), 620);
   };
 
+  const handleOpenDevelopers = () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setShowAuthPage(false);
+    setNotFoundPath(null);
+    setSearchQuery("");
+    setSearchTab("All");
+    setShowDeveloperPage(true);
+    try {
+      if (window.location.pathname !== "/developer" && !isDeveloperSubdomain(window.location.hostname)) {
+        window.history.pushState({ developer: true }, "", "/developer");
+      }
+    } catch {}
+  };
+
   const handleSearchSubmit = (q: string, tabOverride?: AppSearchTab) => {
     const clean = q.trim();
     if (!clean) return;
+    if (isDeveloperSearchQuery(clean)) {
+      handleOpenDevelopers();
+      return;
+    }
     const nextTab: AppSearchTab = tabOverride ?? "All";
     setNotFoundPath(null);
+    setShowDeveloperPage(false);
     setSearchQuery(clean);
     setSearchTab(nextTab);
     setSpace("search");
@@ -875,6 +959,35 @@ export default function App() {
     );
   }
 
+  if (showDeveloperPage) {
+    const leaveDev = (nextSpace: SpaceMode = "search") => {
+      setShowDeveloperPage(false);
+      setNotFoundPath(null);
+      setSearchQuery("");
+      setSearchTab("All");
+      setSpace(nextSpace);
+      syncSearchUrl("", "All", "push");
+    };
+
+    return (
+      <DeveloperPage
+        darkMode={darkMode}
+        onToggleDark={handleToggleDark}
+        onGoHome={() => leaveDev("search")}
+        onGoDiscover={() => leaveDev("discover")}
+        onOpenAuth={() => {
+          setAuthError(null);
+          setAuthNotice(null);
+          setShowDeveloperPage(false);
+          setNotFoundPath(null);
+          syncSearchUrl("", "All", "push");
+          setShowAuthPage(true);
+        }}
+        onTrySearch={(q) => handleSearchSubmit(q)}
+      />
+    );
+  }
+
   if (notFoundPath) {
     const returnToMainPortal = (nextSpace: SpaceMode = "search") => {
       setNotFoundPath(null);
@@ -1032,6 +1145,7 @@ export default function App() {
         <Footer
           lang={lang}
           onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
+          onOpenDevelopers={handleOpenDevelopers}
         />
       </div>
 
