@@ -7,10 +7,12 @@ interface FooterProps {
   lang: LangCode;
   onOpenInfoPage: (title: string) => void;
   onOpenDevelopers?: () => void;
+  onOpenBrowser?: () => void;
 }
 
 const SITE_LINKS = [
   "About",
+  "Browser",
   "Developers",
   "Help",
   "Contact Us",
@@ -29,6 +31,7 @@ export const Footer: React.FC<FooterProps> = ({
   lang,
   onOpenInfoPage,
   onOpenDevelopers,
+  onOpenBrowser,
 }) => {
   const t = COPY[lang];
   const cal = useLiveNepalCalendar();
@@ -87,7 +90,9 @@ export const Footer: React.FC<FooterProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (link === "Developers" && onOpenDevelopers) {
+                  if (link === "Browser" && onOpenBrowser) {
+                    onOpenBrowser();
+                  } else if (link === "Developers" && onOpenDevelopers) {
                     onOpenDevelopers();
                   } else {
                     onOpenInfoPage(link);

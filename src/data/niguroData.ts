@@ -483,6 +483,8 @@ export const SERVICES_GRID = [
   { slug: "unicode", name: "Preeti", desc: "Preeti ⇄ Unicode converter", hue: 270 },
   { slug: "postal", name: "Postal Codes", desc: "All 77 districts ZIP codes", hue: 190 },
   { slug: "patro", name: "Holidays", desc: "2083 BS public holidays", hue: 357 },
+  { slug: "browser", name: "SearLok Browser", desc: "Fast tracker-free browser", hue: 357 },
+  { slug: "developer", name: "Developers", desc: "APIs & JSON endpoints", hue: 210 },
 ];
 
 export const HOROSCOPE_SIGNS = [
@@ -622,6 +624,15 @@ export const SEARCH_INDEX: SearchIndexItem[] = [
     category: "Service",
     keywords: ["punte", "पुन्टे", "ai", "ask", "assistant", "chat", "nepali"],
     actionTool: "bhotu",
+  },
+  {
+    id: "si-browser",
+    title: "SearLok Browser — Fast, Private Web Browser",
+    url: "browser.searlok.tld",
+    snippet: "Download SearLok Browser for macOS, Windows, Linux, and Android with built-in tracker blocking, split tabs, and native SearLok search.",
+    category: "Service",
+    keywords: ["browser", "searlok browser", "download", "chrome alternative", "privacy browser"],
+    actionTool: "browser",
   },
   {
     id: "si-about",

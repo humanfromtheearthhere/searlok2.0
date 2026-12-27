@@ -2671,6 +2671,10 @@ async function startServer() {
       "/dev",
       "/docs",
       "/api-docs",
+      "/browser",
+      "/browsers",
+      "/get-browser",
+      "/download",
     ]);
     app.use(express.static(distDir));
     app.get("*", (req, res) => {

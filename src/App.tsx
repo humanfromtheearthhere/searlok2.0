@@ -9,6 +9,7 @@ import { UtilityModals, ActiveModalType } from "./components/UtilityModals";
 import { AuthPage } from "./components/AuthPage";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { DeveloperPage } from "./components/DeveloperPage";
+import { BrowserPage } from "./components/BrowserPage";
 import {
   CITIES_WEATHER,
   CityWeather,
@@ -99,6 +100,10 @@ const VALID_APP_PATHS = new Set([
   "/dev",
   "/docs",
   "/api-docs",
+  "/browser",
+  "/browsers",
+  "/get-browser",
+  "/download",
 ]);
 
 const DEVELOPER_PATHS = new Set([
@@ -109,19 +114,72 @@ const DEVELOPER_PATHS = new Set([
   "/api-docs",
 ]);
 
+const BROWSER_PATHS = new Set([
+  "/browser",
+  "/browsers",
+  "/get-browser",
+  "/download",
+]);
+
+function getActiveRootDomain(): string | null {
+  if (typeof window === "undefined") return null;
+  const stripped = window.location.hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^(www|browser|browse|developer|dev)\./i, "");
+  return stripped || null;
+}
+
 function isDeveloperSubdomain(hostname: string): boolean {
   const host = (hostname || "").trim().toLowerCase();
   return host.startsWith("developer.") || host.startsWith("dev.");
 }
 
-function isDeveloperSearchQuery(raw: string): boolean {
-  const cleaned = raw
+function isBrowserSubdomain(hostname: string): boolean {
+  const host = (hostname || "").trim().toLowerCase();
+  return host.startsWith("browser.") || host.startsWith("browse.");
+}
+
+function cleanDomainSearchInput(raw: string): string {
+  return raw
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .replace(/\/+$/, "");
+}
+
+function isDeveloperSearchQuery(raw: string): boolean {
+  const cleaned = cleanDomainSearchInput(raw);
   if (!cleaned) return false;
-  return /^(developer|dev)\.searlok\.[a-z0-9.-]+$/i.test(cleaned);
+  if (
+    /^(developer|dev)\.(searlok(\.[a-z0-9-]+)*|cc\.cd|mydomainname(\.[a-z0-9-]+)*|mydomain(\.[a-z0-9-]+)*|yourdomain(\.[a-z0-9-]+)*)$/i.test(
+      cleaned
+    )
+  ) {
+    return true;
+  }
+  const rootDomain = getActiveRootDomain();
+  return Boolean(
+    rootDomain &&
+      (cleaned === `developer.${rootDomain}` || cleaned === `dev.${rootDomain}`)
+  );
+}
+
+function isBrowserSearchQuery(raw: string): boolean {
+  const cleaned = cleanDomainSearchInput(raw);
+  if (!cleaned) return false;
+  if (
+    /^(browser|browse)\.(searlok(\.[a-z0-9-]+)*|cc\.cd|mydomainname(\.[a-z0-9-]+)*|mydomain(\.[a-z0-9-]+)*|yourdomain(\.[a-z0-9-]+)*)$/i.test(
+      cleaned
+    )
+  ) {
+    return true;
+  }
+  const rootDomain = getActiveRootDomain();
+  return Boolean(
+    rootDomain &&
+      (cleaned === `browser.${rootDomain}` || cleaned === `browse.${rootDomain}`)
+  );
 }
 
 function readRouteUrlState(): {
@@ -131,6 +189,7 @@ function readRouteUrlState(): {
   initialSpace: SpaceMode;
   initialAuth: boolean;
   initialDeveloper: boolean;
+  initialBrowser: boolean;
 } {
   if (typeof window === "undefined") {
     return {
@@ -140,6 +199,7 @@ function readRouteUrlState(): {
       initialSpace: "search",
       initialAuth: false,
       initialDeveloper: false,
+      initialBrowser: false,
     };
   }
   try {
@@ -152,6 +212,19 @@ function readRouteUrlState(): {
       (t) => t.toLowerCase() === rawTab.toLowerCase()
     );
     const onDevHost = isDeveloperSubdomain(window.location.hostname);
+    const onBrowserHost = isBrowserSubdomain(window.location.hostname);
+
+    if (onBrowserHost && (normPath === "/" || normPath === "/index.html") && !rawQ) {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: false,
+        initialBrowser: true,
+      };
+    }
 
     if (onDevHost && (normPath === "/" || normPath === "/index.html") && !rawQ) {
       return {
@@ -161,6 +234,19 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: true,
+        initialBrowser: false,
+      };
+    }
+
+    if (BROWSER_PATHS.has(normPath) || isBrowserSearchQuery(rawQ)) {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: false,
+        initialBrowser: true,
       };
     }
 
@@ -172,6 +258,7 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: true,
+        initialBrowser: false,
       };
     }
 
@@ -183,6 +270,7 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: false,
+        initialBrowser: false,
       };
     }
 
@@ -197,6 +285,7 @@ function readRouteUrlState(): {
         normPath === "/login" ||
         normPath === "/signup",
       initialDeveloper: false,
+      initialBrowser: false,
     };
   } catch {
     return {
@@ -206,6 +295,7 @@ function readRouteUrlState(): {
       initialSpace: "search",
       initialAuth: false,
       initialDeveloper: false,
+      initialBrowser: false,
     };
   }
 }
@@ -369,6 +459,9 @@ export default function App() {
   const [showDeveloperPage, setShowDeveloperPage] = useState(
     initialUrl.initialDeveloper
   );
+  const [showBrowserPage, setShowBrowserPage] = useState(
+    initialUrl.initialBrowser
+  );
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -514,9 +607,11 @@ export default function App() {
     visibleSections,
   ]);
 
-  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs, Developer portal & 404 routes
+  // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs, Browser, Developer & 404 routes
   useEffect(() => {
-    if (showDeveloperPage) {
+    if (showBrowserPage) {
+      document.title = "SearLok Browser — Fast, Private Web Browser";
+    } else if (showDeveloperPage) {
       document.title = "SearLok Developers — APIs & Search Docs";
     } else if (notFoundPath) {
       document.title = "Error 404 (Not Found)!! — SearLok";
@@ -525,13 +620,14 @@ export default function App() {
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [showDeveloperPage, notFoundPath, searchQuery]);
+  }, [showBrowserPage, showDeveloperPage, notFoundPath, searchQuery]);
 
   useEffect(() => {
     const onPopState = () => {
       const next = readRouteUrlState();
       setNotFoundPath(next.notFoundPath);
       setShowDeveloperPage(next.initialDeveloper);
+      setShowBrowserPage(next.initialBrowser);
       setSearchQuery(next.q);
       setSearchTab(next.tab);
       setShowAuthPage(next.initialAuth);
@@ -542,6 +638,7 @@ export default function App() {
         setSpace("search");
         setShowAuthPage(false);
         setShowDeveloperPage(false);
+        setShowBrowserPage(false);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -573,13 +670,36 @@ export default function App() {
     setAuthError(null);
     setAuthNotice(null);
     setShowAuthPage(false);
+    setShowBrowserPage(false);
     setNotFoundPath(null);
     setSearchQuery("");
     setSearchTab("All");
     setShowDeveloperPage(true);
     try {
-      if (window.location.pathname !== "/developer" && !isDeveloperSubdomain(window.location.hostname)) {
+      if (
+        window.location.pathname !== "/developer" &&
+        !isDeveloperSubdomain(window.location.hostname)
+      ) {
         window.history.pushState({ developer: true }, "", "/developer");
+      }
+    } catch {}
+  };
+
+  const handleOpenBrowser = () => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setShowAuthPage(false);
+    setShowDeveloperPage(false);
+    setNotFoundPath(null);
+    setSearchQuery("");
+    setSearchTab("All");
+    setShowBrowserPage(true);
+    try {
+      if (
+        window.location.pathname !== "/browser" &&
+        !isBrowserSubdomain(window.location.hostname)
+      ) {
+        window.history.pushState({ browser: true }, "", "/browser");
       }
     } catch {}
   };
@@ -587,6 +707,10 @@ export default function App() {
   const handleSearchSubmit = (q: string, tabOverride?: AppSearchTab) => {
     const clean = q.trim();
     if (!clean) return;
+    if (isBrowserSearchQuery(clean)) {
+      handleOpenBrowser();
+      return;
+    }
     if (isDeveloperSearchQuery(clean)) {
       handleOpenDevelopers();
       return;
@@ -594,6 +718,7 @@ export default function App() {
     const nextTab: AppSearchTab = tabOverride ?? "All";
     setNotFoundPath(null);
     setShowDeveloperPage(false);
+    setShowBrowserPage(false);
     setSearchQuery(clean);
     setSearchTab(nextTab);
     setSpace("search");
@@ -672,6 +797,14 @@ export default function App() {
   };
 
   const handleOpenTool = (tool: string) => {
+    if (tool === "browser") {
+      handleOpenBrowser();
+      return;
+    }
+    if (tool === "developer") {
+      handleOpenDevelopers();
+      return;
+    }
     if (tool === "bhotu") {
       setBhotuState({ open: true });
       return;
@@ -959,6 +1092,27 @@ export default function App() {
     );
   }
 
+  if (showBrowserPage) {
+    const leaveBrowser = (nextSpace: SpaceMode = "search") => {
+      setShowBrowserPage(false);
+      setNotFoundPath(null);
+      setSearchQuery("");
+      setSearchTab("All");
+      setSpace(nextSpace);
+      syncSearchUrl("", "All", "push");
+    };
+
+    return (
+      <BrowserPage
+        darkMode={darkMode}
+        onToggleDark={handleToggleDark}
+        onGoHome={() => leaveBrowser("search")}
+        onGoDiscover={() => leaveBrowser("discover")}
+        onGoDevelopers={handleOpenDevelopers}
+      />
+    );
+  }
+
   if (showDeveloperPage) {
     const leaveDev = (nextSpace: SpaceMode = "search") => {
       setShowDeveloperPage(false);
@@ -1146,6 +1300,7 @@ export default function App() {
           lang={lang}
           onOpenInfoPage={(title) => setActiveModal({ type: "info", title })}
           onOpenDevelopers={handleOpenDevelopers}
+          onOpenBrowser={handleOpenBrowser}
         />
       </div>
 
