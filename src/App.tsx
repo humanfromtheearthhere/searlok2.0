@@ -10,6 +10,11 @@ import { AuthPage } from "./components/AuthPage";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { DeveloperPage } from "./components/DeveloperPage";
 import {
+  CompanyHomePage,
+  BROWSER_SUBDOMAIN_URL,
+} from "./components/CompanyHomePage";
+import { NiguroLogo } from "./components/NiguroLogo";
+import {
   CITIES_WEATHER,
   CityWeather,
   NEPSE_DATA,
@@ -176,10 +181,21 @@ function isBrowserSearchQuery(raw: string): boolean {
   ) {
     return true;
   }
+  if (
+    cleaned === "/browser" ||
+    cleaned === "/browsers" ||
+    cleaned === "/get-browser" ||
+    /^[a-z0-9.-]+\/(browser|browsers|get-browser)$/i.test(cleaned)
+  ) {
+    return true;
+  }
   const rootDomain = getActiveRootDomain();
   return Boolean(
     rootDomain &&
-      (cleaned === `browser.${rootDomain}` || cleaned === `browse.${rootDomain}`)
+      (cleaned === `browser.${rootDomain}` ||
+        cleaned === `browse.${rootDomain}` ||
+        cleaned === `${rootDomain}/browser` ||
+        cleaned === `${rootDomain}/browsers`)
   );
 }
 
@@ -190,6 +206,8 @@ function readRouteUrlState(): {
   initialSpace: SpaceMode;
   initialAuth: boolean;
   initialDeveloper: boolean;
+  initialCompanyHome: boolean;
+  shouldRedirectBrowser: boolean;
 } {
   if (typeof window === "undefined") {
     return {
@@ -199,6 +217,8 @@ function readRouteUrlState(): {
       initialSpace: "search",
       initialAuth: false,
       initialDeveloper: false,
+      initialCompanyHome: false,
+      shouldRedirectBrowser: false,
     };
   }
   try {
@@ -221,6 +241,8 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: false,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
       };
     }
 
@@ -232,6 +254,8 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: true,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
       };
     }
 
@@ -243,6 +267,8 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: false,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: !onBrowserHost,
       };
     }
 
@@ -254,6 +280,8 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: true,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
       };
     }
 
@@ -265,8 +293,16 @@ function readRouteUrlState(): {
         initialSpace: "search",
         initialAuth: false,
         initialDeveloper: false,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
       };
     }
+
+    const isRootCompanyLanding =
+      !onBrowserHost &&
+      !onDevHost &&
+      !rawQ &&
+      (normPath === "/" || normPath === "/index.html");
 
     return {
       q: rawQ,
@@ -279,6 +315,8 @@ function readRouteUrlState(): {
         normPath === "/login" ||
         normPath === "/signup",
       initialDeveloper: false,
+      initialCompanyHome: isRootCompanyLanding,
+      shouldRedirectBrowser: false,
     };
   } catch {
     return {
@@ -288,6 +326,8 @@ function readRouteUrlState(): {
       initialSpace: "search",
       initialAuth: false,
       initialDeveloper: false,
+      initialCompanyHome: false,
+      shouldRedirectBrowser: false,
     };
   }
 }
@@ -451,6 +491,12 @@ export default function App() {
   const [showDeveloperPage, setShowDeveloperPage] = useState(
     initialUrl.initialDeveloper
   );
+  const [showCompanyHome, setShowCompanyHome] = useState(
+    initialUrl.initialCompanyHome
+  );
+  const [redirectingToBrowser, setRedirectingToBrowser] = useState(
+    initialUrl.shouldRedirectBrowser
+  );
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -598,22 +644,40 @@ export default function App() {
 
   // Sync browser document title and Back/Forward history navigation with Google-style ?q= URLs, Developer & 404 routes
   useEffect(() => {
-    if (showDeveloperPage) {
+    if (redirectingToBrowser) {
+      document.title = "Redirecting to SearLok Browser…";
+    } else if (showDeveloperPage) {
       document.title = "SearLok Developers — APIs & Search Docs";
     } else if (notFoundPath) {
       document.title = "Error 404 (Not Found)!! — SearLok";
     } else if (searchQuery.trim()) {
       document.title = `${searchQuery.trim()} - SearLok Search`;
+    } else if (showCompanyHome) {
+      document.title = "SEARLOK — Built in Nepal. Made for the World.";
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [showDeveloperPage, notFoundPath, searchQuery]);
+  }, [redirectingToBrowser, showDeveloperPage, notFoundPath, searchQuery, showCompanyHome]);
+
+  useEffect(() => {
+    if (!redirectingToBrowser) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.location.assign(BROWSER_SUBDOMAIN_URL);
+      } catch {
+        // Fallback link stays visible in UI if iframe blocks navigation
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [redirectingToBrowser]);
 
   useEffect(() => {
     const onPopState = () => {
       const next = readRouteUrlState();
+      setRedirectingToBrowser(next.shouldRedirectBrowser);
       setNotFoundPath(next.notFoundPath);
       setShowDeveloperPage(next.initialDeveloper);
+      setShowCompanyHome(next.initialCompanyHome);
       setSearchQuery(next.q);
       setSearchTab(next.tab);
       setShowAuthPage(next.initialAuth);
@@ -624,6 +688,7 @@ export default function App() {
         setSpace("search");
         setShowAuthPage(false);
         setShowDeveloperPage(false);
+        setShowCompanyHome(false);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -678,14 +743,18 @@ export default function App() {
     setSearchQuery("");
     setSearchTab("All");
     setSpace("search");
-    try {
-      if (
-        window.location.pathname !== "/browser" &&
-        !isBrowserSubdomain(window.location.hostname)
-      ) {
-        window.history.pushState({ browser: true }, "", "/browser");
+    if (typeof window !== "undefined" && !isBrowserSubdomain(window.location.hostname)) {
+      setShowCompanyHome(false);
+      setRedirectingToBrowser(true);
+      try {
+        window.location.assign(BROWSER_SUBDOMAIN_URL);
+      } catch {
+        // Fallback screen provides direct anchor link
       }
-    } catch {}
+      return;
+    }
+    setShowCompanyHome(false);
+    syncSearchUrl("", "All", "push");
   };
 
   const handleSearchSubmit = (q: string, tabOverride?: AppSearchTab) => {
@@ -700,8 +769,10 @@ export default function App() {
       return;
     }
     const nextTab: AppSearchTab = tabOverride ?? "All";
+    setRedirectingToBrowser(false);
     setNotFoundPath(null);
     setShowDeveloperPage(false);
+    setShowCompanyHome(false);
     setSearchQuery(clean);
     setSearchTab(nextTab);
     setSpace("search");
@@ -1032,6 +1103,52 @@ export default function App() {
 
   const t = COPY[lang];
 
+  if (redirectingToBrowser) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-6 bg-[var(--ng-canvas)] text-[var(--ng-ink)]">
+        <div className="max-w-md w-full rounded-2xl border border-[var(--ng-line)] bg-[var(--ng-card)] p-8 text-center shadow-[0_18px_48px_-24px_rgba(225,10,23,0.3)]">
+          <div className="flex justify-center mb-5">
+            <NiguroLogo size="sm" />
+          </div>
+          <h1 className="font-ng-head text-2xl font-bold text-[var(--ng-ink-strong)]">
+            Opening SearLok Browser…
+          </h1>
+          <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--ng-sub)]">
+            Redirecting you to{" "}
+            <span className="font-semibold text-[var(--ng-ink-strong)]">
+              www.browser.searlok.xyz
+            </span>
+            . If your browser does not redirect automatically, continue below.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <a
+              href={BROWSER_SUBDOMAIN_URL}
+              target="_top"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[var(--ng-brand)] hover:bg-[var(--ng-brand-hover)] text-white text-[13.5px] font-semibold inline-flex items-center justify-center transition-colors"
+            >
+              Continue to www.browser.searlok.xyz
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setRedirectingToBrowser(false);
+                setShowCompanyHome(
+                  typeof window !== "undefined" &&
+                    !isBrowserSubdomain(window.location.hostname)
+                );
+                syncSearchUrl("", "All", "push");
+              }}
+              className="w-full sm:w-auto h-10 px-4 rounded-xl border border-[var(--ng-line)] hover:border-[var(--ng-brand)]/45 text-[13.5px] font-semibold text-[var(--ng-ink-strong)] cursor-pointer transition-colors"
+            >
+              Stay on SearLok
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (showAuthPage) {
     return (
       <AuthPage
@@ -1064,6 +1181,7 @@ export default function App() {
         onSignOut={handleSignOut}
         onQuickJump={(target) => {
           setNotFoundPath(null);
+          setShowCompanyHome(false);
           syncSearchUrl("", "All", "push");
           if (target === "search") {
             setSpace("search");
@@ -1082,6 +1200,11 @@ export default function App() {
       setSearchQuery("");
       setSearchTab("All");
       setSpace(nextSpace);
+      setShowCompanyHome(
+        nextSpace === "search" &&
+          typeof window !== "undefined" &&
+          !isBrowserSubdomain(window.location.hostname)
+      );
       syncSearchUrl("", "All", "push");
     };
 
@@ -1110,6 +1233,11 @@ export default function App() {
       setSearchQuery("");
       setSearchTab("All");
       setSpace(nextSpace);
+      setShowCompanyHome(
+        nextSpace === "search" &&
+          typeof window !== "undefined" &&
+          !isBrowserSubdomain(window.location.hostname)
+      );
       syncSearchUrl("", "All", "push");
     };
 
@@ -1136,6 +1264,16 @@ export default function App() {
           returnToMainPortal("discover");
           handleOpenTool(tool);
         }}
+      />
+    );
+  }
+
+  if (showCompanyHome && !searchQuery.trim() && space === "search") {
+    return (
+      <CompanyHomePage
+        lang={lang}
+        onToggleLang={() => setLang((l) => (l === "en" ? "ne" : "en"))}
+        onOpenDevelopers={handleOpenDevelopers}
       />
     );
   }

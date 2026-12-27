@@ -1,5 +1,43 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/browser",
+      "destination": "https://www.browser.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "www.browser.searlok.xyz" },
+        { "type": "host", "value": "browser.searlok.xyz" }
+      ]
+    },
+    {
+      "source": "/browsers",
+      "destination": "https://www.browser.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "www.browser.searlok.xyz" },
+        { "type": "host", "value": "browser.searlok.xyz" }
+      ]
+    },
+    {
+      "source": "/get-browser",
+      "destination": "https://www.browser.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "www.browser.searlok.xyz" },
+        { "type": "host", "value": "browser.searlok.xyz" }
+      ]
+    },
+    {
+      "source": "/download",
+      "destination": "https://www.browser.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "www.browser.searlok.xyz" },
+        { "type": "host", "value": "browser.searlok.xyz" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/|assets/|src/assets/|favicon\\.ico|404\\.html).*)",

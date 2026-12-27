@@ -1500,6 +1500,365 @@ async function startServer() {
   app.post("/api/bhotu", handleAiRequest);
   app.post("/api/ai", handleAiRequest);
 
+  type BenchmarkModelKey = "nlm1" | "gemini" | "nemotron" | "llama70b";
+
+  interface ModelBenchmarkResult {
+    id: BenchmarkModelKey;
+    name: string;
+    family: string;
+    status: "ok" | "unconfigured" | "error";
+    latencyMs: number;
+    words: number;
+    wordsPerSec: number;
+    completionTokens?: number;
+    answer?: string;
+    mode?: string;
+    usedModels?: string[];
+    error?: string;
+  }
+
+  function countWords(text: string): number {
+    const clean = text.trim();
+    if (!clean) return 0;
+    return clean.split(/\s+/).length;
+  }
+
+  app.post("/api/nlm/benchmark", async (req, res) => {
+    const rawPrompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+    if (!rawPrompt) {
+      res.status(400).json({ error: "A non-empty prompt is required." });
+      return;
+    }
+    const prompt = rawPrompt.slice(0, 1500);
+
+    const allowedModels = new Set<BenchmarkModelKey>([
+      "nlm1",
+      "gemini",
+      "nemotron",
+      "llama70b",
+    ]);
+    const requestedRaw = Array.isArray(req.body?.models) ? req.body.models : [];
+    const selectedModels: BenchmarkModelKey[] = [];
+    for (const m of requestedRaw) {
+      if (typeof m === "string" && allowedModels.has(m as BenchmarkModelKey)) {
+        const key = m as BenchmarkModelKey;
+        if (!selectedModels.includes(key)) selectedModels.push(key);
+      }
+    }
+    if (selectedModels.length === 0) {
+      selectedModels.push("nlm1", "gemini", "nemotron");
+    }
+
+    const nlm1ApiKey = (process.env.NLM1_API_KEY || "").trim();
+    const rawNlm1Url = (
+      process.env.NLM1_API_URL || "https://nlm1.aaryan-ai.workers.dev/v1/chat/completions"
+    ).trim();
+    let nlm1Endpoint = "https://nlm1.aaryan-ai.workers.dev/v1/chat/completions";
+    try {
+      const parsed = new URL(rawNlm1Url);
+      if (parsed.protocol === "https:") {
+        nlm1Endpoint = parsed.toString();
+      }
+    } catch {
+      // Keep default HTTPS endpoint
+    }
+
+    const runSingleBenchmark = async (
+      modelId: BenchmarkModelKey
+    ): Promise<ModelBenchmarkResult> => {
+      if (modelId === "nlm1") {
+        if (!nlm1ApiKey) {
+          return {
+            id: "nlm1",
+            name: "NLM1 (SEARLOK Flagship)",
+            family: "SEARLOK NLM",
+            status: "unconfigured",
+            latencyMs: 0,
+            words: 0,
+            wordsPerSec: 0,
+            error: "NLM1_API_KEY is not configured in server secrets.",
+          };
+        }
+        const started = Date.now();
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 45000);
+        try {
+          const r = await fetch(nlm1Endpoint, {
+            method: "POST",
+            signal: controller.signal,
+            headers: {
+              Authorization: `Bearer ${nlm1ApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: "nlm1",
+              messages: [{ role: "user", content: prompt }],
+            }),
+          });
+          const elapsed = Date.now() - started;
+          const payload = await r.json().catch(() => null);
+          if (!r.ok) {
+            const errMsg =
+              typeof payload?.error?.message === "string"
+                ? payload.error.message
+                : `Upstream returned HTTP ${r.status}`;
+            return {
+              id: "nlm1",
+              name: "NLM1 (SEARLOK Flagship)",
+              family: "SEARLOK NLM",
+              status: "error",
+              latencyMs: elapsed,
+              words: 0,
+              wordsPerSec: 0,
+              error: errMsg,
+            };
+          }
+          const answer = String(payload?.choices?.[0]?.message?.content || "").trim();
+          const measuredMs =
+            typeof payload?.x_nlm1?.latency_ms === "number" &&
+            payload.x_nlm1.latency_ms > 0
+              ? payload.x_nlm1.latency_ms
+              : elapsed;
+          const words = countWords(answer);
+          const wordsPerSec =
+            measuredMs > 0 ? Number(((words / measuredMs) * 1000).toFixed(1)) : 0;
+          return {
+            id: "nlm1",
+            name: "NLM1 (SEARLOK Flagship)",
+            family: "SEARLOK NLM",
+            status: "ok",
+            latencyMs: measuredMs,
+            words,
+            wordsPerSec,
+            completionTokens:
+              typeof payload?.usage?.completion_tokens === "number"
+                ? payload.usage.completion_tokens
+                : undefined,
+            answer,
+            mode:
+              typeof payload?.x_nlm1?.mode === "string"
+                ? payload.x_nlm1.mode
+                : undefined,
+            usedModels: Array.isArray(payload?.x_nlm1?.used_models)
+              ? payload.x_nlm1.used_models.slice(0, 6).map(String)
+              : undefined,
+          };
+        } catch (err) {
+          return {
+            id: "nlm1",
+            name: "NLM1 (SEARLOK Flagship)",
+            family: "SEARLOK NLM",
+            status: "error",
+            latencyMs: Date.now() - started,
+            words: 0,
+            wordsPerSec: 0,
+            error:
+              err instanceof Error && err.name === "AbortError"
+                ? "Request timed out while waiting for NLM1 fusion response."
+                : "Could not reach NLM1 endpoint.",
+          };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      if (modelId === "gemini") {
+        const ai = getAiClient();
+        if (!ai) {
+          return {
+            id: "gemini",
+            name: "Gemini 4 Hydrogen",
+            family: "Google Gemini",
+            status: "unconfigured",
+            latencyMs: 0,
+            words: 0,
+            wordsPerSec: 0,
+            error: "GEMINI_API_KEY is not configured in server secrets.",
+          };
+        }
+        const started = Date.now();
+        try {
+          const response = await Promise.race([
+            ai.models.generateContent({
+              model: "gemini-4-hydrogen",
+              contents: prompt,
+              config: {
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              },
+            }),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("Gemini request timed out.")), 12000)
+            ),
+          ]);
+          const elapsed = Date.now() - started;
+          const answer = (response.text || "").trim();
+          const words = countWords(answer);
+          return {
+            id: "gemini",
+            name: "Gemini 4 Hydrogen",
+            family: "Google Gemini",
+            status: answer ? "ok" : "error",
+            latencyMs: elapsed,
+            words,
+            wordsPerSec:
+              elapsed > 0 ? Number(((words / elapsed) * 1000).toFixed(1)) : 0,
+            answer: answer || undefined,
+            error: answer ? undefined : "Empty response returned.",
+          };
+        } catch (err) {
+          return {
+            id: "gemini",
+            name: "Gemini 4 Hydrogen",
+            family: "Google Gemini",
+            status: "error",
+            latencyMs: Date.now() - started,
+            words: 0,
+            wordsPerSec: 0,
+            error: err instanceof Error ? err.message.slice(0, 140) : "Gemini request failed.",
+          };
+        }
+      }
+
+      if (modelId === "nemotron") {
+        const started = Date.now();
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 16000);
+        try {
+          const r = await fetch("https://text.pollinations.ai/openai", {
+            method: "POST",
+            signal: controller.signal,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "openai-fast",
+              messages: [{ role: "user", content: prompt }],
+            }),
+          });
+          const elapsed = Date.now() - started;
+          const payload = await r.json().catch(() => null);
+          if (!r.ok) {
+            const msg =
+              typeof payload?.error?.message === "string"
+                ? payload.error.message
+                : `Upstream HTTP ${r.status}`;
+            return {
+              id: "nemotron",
+              name: "Nemotron 3.5 30B",
+              family: "NVIDIA",
+              status: "error",
+              latencyMs: elapsed,
+              words: 0,
+              wordsPerSec: 0,
+              error: msg,
+            };
+          }
+          const answer = String(payload?.choices?.[0]?.message?.content || "").trim();
+          const words = countWords(answer);
+          return {
+            id: "nemotron",
+            name: "Nemotron 3.5 30B",
+            family: "NVIDIA",
+            status: answer ? "ok" : "error",
+            latencyMs: elapsed,
+            words,
+            wordsPerSec:
+              elapsed > 0 ? Number(((words / elapsed) * 1000).toFixed(1)) : 0,
+            completionTokens:
+              typeof payload?.usage?.completion_tokens === "number"
+                ? payload.usage.completion_tokens
+                : undefined,
+            answer: answer || undefined,
+            error: answer ? undefined : "Empty response returned.",
+          };
+        } catch {
+          return {
+            id: "nemotron",
+            name: "Nemotron 3.5 30B",
+            family: "NVIDIA",
+            status: "error",
+            latencyMs: Date.now() - started,
+            words: 0,
+            wordsPerSec: 0,
+            error: "Nemotron request timed out or is temporarily unavailable.",
+          };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      // llama70b
+      const started = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 16000);
+      try {
+        const r = await fetch(LLAMA_AI_API_URL, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${LLAMA_AI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "llama-3.3-70b",
+            messages: [{ role: "user", content: prompt }],
+          }),
+        });
+        const elapsed = Date.now() - started;
+        const payload = await r.json().catch(() => null);
+        if (!r.ok) {
+          const msg =
+            typeof payload?.error?.message === "string"
+              ? payload.error.message
+              : `Upstream HTTP ${r.status}`;
+          return {
+            id: "llama70b",
+            name: "Llama 3.3 70B",
+            family: "Meta",
+            status: "error",
+            latencyMs: elapsed,
+            words: 0,
+            wordsPerSec: 0,
+            error: msg,
+          };
+        }
+        const answer = String(payload?.choices?.[0]?.message?.content || "").trim();
+        const words = countWords(answer);
+        return {
+          id: "llama70b",
+          name: "Llama 3.3 70B",
+          family: "Meta",
+          status: answer ? "ok" : "error",
+          latencyMs: elapsed,
+          words,
+          wordsPerSec:
+            elapsed > 0 ? Number(((words / elapsed) * 1000).toFixed(1)) : 0,
+          answer: answer || undefined,
+          error: answer ? undefined : "Empty response returned.",
+        };
+      } catch {
+        return {
+          id: "llama70b",
+          name: "Llama 3.3 70B",
+          family: "Meta",
+          status: "error",
+          latencyMs: Date.now() - started,
+          words: 0,
+          wordsPerSec: 0,
+          error: "Llama 3.3 70B request failed or timed out.",
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const results = await Promise.all(selectedModels.map(runSingleBenchmark));
+    res.json({
+      prompt,
+      ranAt: new Date().toISOString(),
+      nlm1Configured: Boolean(nlm1ApiKey),
+      results,
+    });
+  });
+
   app.get("/api/news", async (req, res) => {
     const query = typeof req.query?.q === "string" ? req.query.q.trim() : "";
     const forceRefresh = req.query?.refresh === "1";
@@ -2676,14 +3035,28 @@ async function startServer() {
       "/get-browser",
       "/download",
     ]);
+    const browserRedirectPaths = new Set([
+      "/browser",
+      "/browsers",
+      "/get-browser",
+      "/download",
+    ]);
     app.use(express.static(distDir));
     app.get("*", (req, res) => {
+      const normPath = (req.path || "/").replace(/\/+$/, "").toLowerCase() || "/";
+      const host = (req.hostname || req.headers.host || "")
+        .toLowerCase()
+        .replace(/^www\./, "");
+      const onBrowserHost = host.startsWith("browser.") || host.startsWith("browse.");
+      if (!onBrowserHost && browserRedirectPaths.has(normPath)) {
+        res.redirect(302, "https://www.browser.searlok.xyz/");
+        return;
+      }
       const indexFile = path.join(distDir, "index.html");
       if (!fs.existsSync(indexFile)) {
         res.status(404).send("Build output missing.");
         return;
       }
-      const normPath = (req.path || "/").replace(/\/+$/, "").toLowerCase() || "/";
       const statusCode = validRoutes.has(normPath) ? 200 : 404;
       res.status(statusCode).sendFile(indexFile);
     });
