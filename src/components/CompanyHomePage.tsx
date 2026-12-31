@@ -33,6 +33,7 @@ import nepalFlagshipLabImg from "../assets/images/searlok_nepal_flagship_lab_179
 
 export const BROWSER_SUBDOMAIN_URL = "https://browser.searlok.xyz";
 export const JODAU_URL = "https://jodau.xyz";
+export const NLM_CHAT_URL = "https://nlm-tau.vercel.app";
 export const JODAU_LOGO_SRC = "/assets/fast/jodau-mark.png";
 
 interface CompanyHomePageProps {
@@ -73,6 +74,7 @@ const COPY: Record<
     heroTitle: string;
     heroSub: string;
     heroCta: string;
+    heroChatCta: string;
     productsTitle: string;
     productsSub: string;
     browserDesc: string;
@@ -106,6 +108,7 @@ const COPY: Record<
     heroSub:
       "A 4-model fusion reasoning architecture ranked #1 across December 2026 frontier benchmarks — engineered in Nepal for the world.",
     heroCta: "Explore NLM1",
+    heroChatCta: "Chat with NLM",
     productsTitle: "Products",
     productsSub:
       "Independent systems built for web discovery, online communities, and verifiable artificial intelligence.",
@@ -149,6 +152,7 @@ const COPY: Record<
     heroSub:
       "डिसेम्बर २०२६ को प्रमुख एआई बेन्चमार्कमा #१ स्थान हासिल गर्न सफल ४-मोडेल फ्युजन प्रणाली — नेपालमा निर्मित।",
     heroCta: "NLM1 हेर्नुहोस्",
+    heroChatCta: "NLM सँग कुरा गर्नुहोस्",
     productsTitle: "उत्पादनहरू",
     productsSub:
       "वेब खोज, सामाजिक सञ्जाल र प्रमाणित आर्टिफिसियल इन्टेलिजेन्सका लागि स्वतन्त्र सफ्टवेयर प्रणालीहरू।",
@@ -345,11 +349,13 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                       <ArrowUpRight className="w-3.5 h-3.5 text-[#6E6E80] shrink-0" strokeWidth={1.75} />
                     </a>
 
-                    <button
+                    <a
                       role="menuitem"
-                      type="button"
-                      onClick={() => scrollToSection("benchmarks")}
-                      className="w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F7F7F8] transition-colors cursor-pointer"
+                      href={NLM_CHAT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setOpenMenu(null)}
+                      className="w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F7F7F8] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-7 h-7 rounded-full bg-[#0D0D0D] text-white grid place-items-center shrink-0">
@@ -357,15 +363,15 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="text-[13.5px] font-medium text-[#0D0D0D]">
-                            3. NLM1 &amp; Ultimate
+                            3. NLM · Chat
                           </div>
                           <div className="text-[12px] text-[#6E6E80]">
-                            #1 Frontier Reasoning AI
+                            nlm-tau.vercel.app
                           </div>
                         </div>
                       </div>
-                      <ChevronRight className="w-3.5 h-3.5 text-[#6E6E80] shrink-0" strokeWidth={1.75} />
-                    </button>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#6E6E80] shrink-0" strokeWidth={1.75} />
+                    </a>
 
                     <button
                       role="menuitem"
@@ -546,6 +552,16 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 <span>JODAU</span>
                 <ArrowUpRight className="w-4 h-4 text-[#6E6E80]" strokeWidth={1.75} />
               </a>
+              <a
+                href={NLM_CHAT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between py-2 text-[14px] font-medium text-[#0D0D0D]"
+              >
+                <span>Chat with NLM</span>
+                <ArrowUpRight className="w-4 h-4 text-[#6E6E80]" strokeWidth={1.75} />
+              </a>
               <button
                 type="button"
                 onClick={() => scrollToSection("benchmarks")}
@@ -629,12 +645,21 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.32 }}
-                className="mt-8"
+                className="mt-8 flex flex-wrap items-center justify-center gap-3"
               >
+                <a
+                  href={NLM_CHAT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-11 px-7 rounded-full bg-white hover:bg-[#F4F4F5] text-[#0D0D0D] text-[14px] font-medium inline-flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shadow-sm"
+                >
+                  <span>{c.heroChatCta}</span>
+                  <ArrowUpRight className="w-4 h-4" strokeWidth={1.75} />
+                </a>
                 <button
                   type="button"
                   onClick={() => scrollToSection("benchmarks")}
-                  className="h-11 px-7 rounded-full bg-white hover:bg-[#F4F4F5] text-[#0D0D0D] text-[14px] font-medium inline-flex items-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer whitespace-nowrap shadow-sm"
+                  className="h-11 px-6 rounded-full border border-white/40 bg-black/20 hover:bg-black/35 text-white text-[14px] font-medium inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap backdrop-blur-sm"
                 >
                   <span>{c.heroCta}</span>
                   <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
@@ -753,15 +778,16 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
               </span>
             </motion.a>
 
-            {/* 3: NLM — Flagship Artificial Intelligence */}
-            <motion.button
-              type="button"
-              onClick={() => scrollToSection("benchmarks")}
+            {/* 3: NLM — Flagship Artificial Intelligence (Live Chat Portal) */}
+            <motion.a
+              href={NLM_CHAT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.45, delay: 0.12 }}
-              className="group block text-left cursor-pointer"
+              className="group block text-left"
             >
               <div
                 className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#222225] bg-[#0D0D0D]"
@@ -786,10 +812,10 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 {c.nlmDesc}
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
-                <span>View NLM1 benchmarks</span>
+                <span>nlm-tau.vercel.app</span>
                 <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} />
               </span>
-            </motion.button>
+            </motion.a>
 
             {/* 4: NLM Workspace — Strictly Upcoming · Coming soon */}
             <motion.button
@@ -992,30 +1018,36 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
           </motion.div>
 
           <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Card 1: Chat with NLM — Coming soon */}
-            <motion.div
+            {/* Card 1: Chat with NLM — Live Official Site */}
+            <motion.a
+              href={NLM_CHAT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.45 }}
-              className="group rounded-2xl border border-[#E5E5E7] bg-[#FAFAFB] hover:bg-white hover:border-[#D4D4D8] p-7 transition-all"
+              className="group block rounded-2xl border border-[#E5E5E7] bg-white hover:border-[#0D0D0D]/30 p-7 transition-all"
             >
               <div className="flex items-center justify-between gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white border border-[#E5E5E7] text-[#EA580C] grid place-items-center">
+                <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] border border-[#EA580C]/20 text-[#EA580C] grid place-items-center">
                   <MessageSquare className="w-4.5 h-4.5" strokeWidth={1.75} />
                 </div>
-                <span className="text-[12px] font-semibold text-[#EA580C] inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>{c.comingSoonLabel}</span>
+                <span className="text-[12px] font-medium text-[#16A34A]">
+                  Live Now
                 </span>
               </div>
-              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
                 Chat with NLM
               </h3>
               <p className="mt-2 text-[14px] leading-relaxed text-[#6E6E80]">
-                Direct conversational access powered by NLM1 Ultimate is upcoming and coming soon.
+                Direct conversational access on the official NLM web portal.
               </p>
-            </motion.div>
+              <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
+                <span>nlm-tau.vercel.app</span>
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+              </span>
+            </motion.a>
 
             {/* Card 2: NLM Workspace — Coming soon */}
             <motion.div
@@ -1203,13 +1235,14 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                   </a>
                 </li>
                 <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection("roadmap")}
-                    className="hover:text-[#EA580C] transition-colors cursor-pointer"
+                  <a
+                    href={NLM_CHAT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#EA580C] transition-colors"
                   >
-                    Chat with NLM · Coming soon
-                  </button>
+                    Chat with NLM
+                  </a>
                 </li>
                 <li>
                   <button

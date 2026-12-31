@@ -143,7 +143,11 @@ const DOC_CONTENT: Record<
         body: "Flagship 4-model fusion architecture verified #1 across our December 2026 Frontier, Coding, and Stress evaluation benchmarks.",
       },
       {
-        heading: "Chat with NLM & NLM Workspace",
+        heading: "Chat with NLM (nlm-tau.vercel.app)",
+        body: "Live official web portal for chatting with NLM, also reachable via /nlm.",
+      },
+      {
+        heading: "NLM Workspace",
         body: "Upcoming · Coming soon.",
       },
     ],
@@ -159,7 +163,11 @@ const DOC_CONTENT: Record<
         body: "Access SEARLOK's web search endpoints, regional feeds, and query integrations directly via the Developer portal.",
       },
       {
-        heading: "NLM Workspace & Chat with NLM",
+        heading: "Chat with NLM",
+        body: "Launch the official chat interface directly at nlm-tau.vercel.app.",
+      },
+      {
+        heading: "NLM Workspace",
         body: "Upcoming · Coming soon.",
       },
     ],
@@ -175,8 +183,8 @@ const DOC_CONTENT: Record<
         body: "Access live web browsing directly at browser.searlok.xyz or configure regional preferences from the interface header.",
       },
       {
-        heading: "JODAU Community & Upcoming NLM",
-        body: "Visit jodau.xyz for community support. Chat with NLM and NLM Workspace are currently in pre-release development (Coming soon).",
+        heading: "JODAU Community & NLM Chat",
+        body: "Visit jodau.xyz for community support and nlm-tau.vercel.app for Chat with NLM. NLM Workspace is upcoming (Coming soon).",
       },
     ],
   },
@@ -188,7 +196,7 @@ const DOC_CONTENT: Record<
     sections: [
       {
         heading: "Headquarters & Engineering",
-        body: "Kathmandu, Nepal · Operating global digital platforms at searlok.xyz, browser.searlok.xyz, and jodau.xyz.",
+        body: "Kathmandu, Nepal · Operating global digital platforms at searlok.xyz, browser.searlok.xyz, jodau.xyz, and nlm-tau.vercel.app.",
       },
       {
         heading: "General, Legal & Security Inquiries",

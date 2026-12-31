@@ -36,6 +36,11 @@
         { "type": "host", "value": "www.browser.searlok.xyz" },
         { "type": "host", "value": "browser.searlok.xyz" }
       ]
+    },
+    {
+      "source": "/nlm",
+      "destination": "https://nlm-tau.vercel.app/",
+      "permanent": false
     }
   ],
   "rewrites": [

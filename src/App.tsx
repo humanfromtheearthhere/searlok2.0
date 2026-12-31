@@ -12,6 +12,7 @@ import { DeveloperPage } from "./components/DeveloperPage";
 import {
   CompanyHomePage,
   BROWSER_SUBDOMAIN_URL,
+  NLM_CHAT_URL,
 } from "./components/CompanyHomePage";
 import { NiguroLogo } from "./components/NiguroLogo";
 import {
@@ -108,6 +109,7 @@ const VALID_APP_PATHS = new Set([
   "/browsers",
   "/get-browser",
   "/download",
+  "/nlm",
 ]);
 
 const DEVELOPER_PATHS = new Set([
@@ -208,6 +210,7 @@ function readRouteUrlState(): {
   initialDeveloper: boolean;
   initialCompanyHome: boolean;
   shouldRedirectBrowser: boolean;
+  shouldRedirectNlm: boolean;
 } {
   if (typeof window === "undefined") {
     return {
@@ -219,6 +222,7 @@ function readRouteUrlState(): {
       initialDeveloper: false,
       initialCompanyHome: false,
       shouldRedirectBrowser: false,
+      shouldRedirectNlm: false,
     };
   }
   try {
@@ -243,6 +247,7 @@ function readRouteUrlState(): {
         initialDeveloper: false,
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
+        shouldRedirectNlm: false,
       };
     }
 
@@ -256,6 +261,21 @@ function readRouteUrlState(): {
         initialDeveloper: true,
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
+        shouldRedirectNlm: false,
+      };
+    }
+
+    if (normPath === "/nlm") {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: false,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
+        shouldRedirectNlm: true,
       };
     }
 
@@ -269,6 +289,7 @@ function readRouteUrlState(): {
         initialDeveloper: false,
         initialCompanyHome: false,
         shouldRedirectBrowser: !onBrowserHost,
+        shouldRedirectNlm: false,
       };
     }
 
@@ -282,6 +303,7 @@ function readRouteUrlState(): {
         initialDeveloper: true,
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
+        shouldRedirectNlm: false,
       };
     }
 
@@ -295,6 +317,7 @@ function readRouteUrlState(): {
         initialDeveloper: false,
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
+        shouldRedirectNlm: false,
       };
     }
 
@@ -317,6 +340,7 @@ function readRouteUrlState(): {
       initialDeveloper: false,
       initialCompanyHome: isRootCompanyLanding,
       shouldRedirectBrowser: false,
+      shouldRedirectNlm: false,
     };
   } catch {
     return {
@@ -328,6 +352,7 @@ function readRouteUrlState(): {
       initialDeveloper: false,
       initialCompanyHome: false,
       shouldRedirectBrowser: false,
+      shouldRedirectNlm: false,
     };
   }
 }
@@ -497,6 +522,9 @@ export default function App() {
   const [redirectingToBrowser, setRedirectingToBrowser] = useState(
     initialUrl.shouldRedirectBrowser
   );
+  const [redirectingToNlm, setRedirectingToNlm] = useState(
+    initialUrl.shouldRedirectNlm
+  );
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -646,6 +674,8 @@ export default function App() {
   useEffect(() => {
     if (redirectingToBrowser) {
       document.title = "Redirecting to SearLok Browser…";
+    } else if (redirectingToNlm) {
+      document.title = "Redirecting to NLM Chat…";
     } else if (showDeveloperPage) {
       document.title = "SearLok Developers — APIs & Search Docs";
     } else if (notFoundPath) {
@@ -657,7 +687,7 @@ export default function App() {
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [redirectingToBrowser, showDeveloperPage, notFoundPath, searchQuery, showCompanyHome]);
+  }, [redirectingToBrowser, redirectingToNlm, showDeveloperPage, notFoundPath, searchQuery, showCompanyHome]);
 
   useEffect(() => {
     if (!redirectingToBrowser) return;
@@ -672,9 +702,22 @@ export default function App() {
   }, [redirectingToBrowser]);
 
   useEffect(() => {
+    if (!redirectingToNlm) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.location.assign(NLM_CHAT_URL);
+      } catch {
+        // Fallback link stays visible in UI if iframe blocks navigation
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [redirectingToNlm]);
+
+  useEffect(() => {
     const onPopState = () => {
       const next = readRouteUrlState();
       setRedirectingToBrowser(next.shouldRedirectBrowser);
+      setRedirectingToNlm(next.shouldRedirectNlm);
       setNotFoundPath(next.notFoundPath);
       setShowDeveloperPage(next.initialDeveloper);
       setShowCompanyHome(next.initialCompanyHome);
@@ -1102,6 +1145,52 @@ export default function App() {
   const signedInPhoto = firebaseUser?.photoURL || null;
 
   const t = COPY[lang];
+
+  if (redirectingToNlm) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-6 bg-[var(--ng-canvas)] text-[var(--ng-ink)]">
+        <div className="max-w-md w-full rounded-2xl border border-[var(--ng-line)] bg-[var(--ng-card)] p-8 text-center shadow-[0_18px_48px_-24px_rgba(234,88,12,0.28)]">
+          <div className="flex justify-center mb-5">
+            <NiguroLogo size="sm" />
+          </div>
+          <h1 className="font-ng-head text-2xl font-bold text-[var(--ng-ink-strong)]">
+            Opening NLM Chat…
+          </h1>
+          <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--ng-sub)]">
+            Redirecting you to{" "}
+            <span className="font-semibold text-[var(--ng-ink-strong)]">
+              nlm-tau.vercel.app
+            </span>
+            . If your browser does not redirect automatically, continue below.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <a
+              href={NLM_CHAT_URL}
+              target="_top"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[#0D0D0D] hover:bg-[#27272A] text-white text-[13.5px] font-semibold inline-flex items-center justify-center transition-colors"
+            >
+              Continue to NLM Chat
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setRedirectingToNlm(false);
+                setShowCompanyHome(
+                  typeof window !== "undefined" &&
+                    !isBrowserSubdomain(window.location.hostname)
+                );
+                syncSearchUrl("", "All", "push");
+              }}
+              className="w-full sm:w-auto h-10 px-4 rounded-xl border border-[var(--ng-line)] hover:border-[var(--ng-brand)]/45 text-[13.5px] font-semibold text-[var(--ng-ink-strong)] cursor-pointer transition-colors"
+            >
+              Stay on SearLok
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (redirectingToBrowser) {
     return (
