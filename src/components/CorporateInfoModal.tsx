@@ -143,8 +143,12 @@ const DOC_CONTENT: Record<
         body: "Flagship 4-model fusion architecture verified #1 across our December 2026 Frontier, Coding, and Stress evaluation benchmarks.",
       },
       {
-        heading: "Chat with NLM (nlm-tau.vercel.app)",
+        heading: "Chat with NLM (nlm.searlok.xyz)",
         body: "Live official web portal for chatting with NLM, also reachable via /nlm.",
+      },
+      {
+        heading: "NLM Agent (agent.nlm.searlok.xyz / agent.searlok.xyz)",
+        body: "Workspace AI assistant connected to Gmail, Google Drive, Google Calendar, and productivity tools, also reachable via /agent.",
       },
       {
         heading: "NLM Workspace",
@@ -163,8 +167,8 @@ const DOC_CONTENT: Record<
         body: "Access SEARLOK's web search endpoints, regional feeds, and query integrations directly via the Developer portal.",
       },
       {
-        heading: "Chat with NLM",
-        body: "Launch the official chat interface directly at nlm-tau.vercel.app.",
+        heading: "Chat with NLM & NLM Agent",
+        body: "Launch NLM Chat at nlm.searlok.xyz and NLM Agent at agent.nlm.searlok.xyz or agent.searlok.xyz.",
       },
       {
         heading: "NLM Workspace",
@@ -183,8 +187,8 @@ const DOC_CONTENT: Record<
         body: "Access live web browsing directly at browser.searlok.xyz or configure regional preferences from the interface header.",
       },
       {
-        heading: "JODAU Community & NLM Chat",
-        body: "Visit jodau.xyz for community support and nlm-tau.vercel.app for Chat with NLM. NLM Workspace is upcoming (Coming soon).",
+        heading: "JODAU, NLM Chat & NLM Agent",
+        body: "Visit jodau.xyz for community support, nlm.searlok.xyz for Chat with NLM, and agent.nlm.searlok.xyz (or agent.searlok.xyz) for NLM Agent. NLM Workspace is upcoming (Coming soon).",
       },
     ],
   },
@@ -196,7 +200,7 @@ const DOC_CONTENT: Record<
     sections: [
       {
         heading: "Headquarters & Engineering",
-        body: "Kathmandu, Nepal · Operating global digital platforms at searlok.xyz, browser.searlok.xyz, jodau.xyz, and nlm-tau.vercel.app.",
+        body: "Kathmandu, Nepal · Operating global digital platforms at searlok.xyz, browser.searlok.xyz, jodau.xyz, nlm.searlok.xyz, and agent.nlm.searlok.xyz (agent.searlok.xyz).",
       },
       {
         heading: "General, Legal & Security Inquiries",

@@ -3035,6 +3035,7 @@ async function startServer() {
       "/get-browser",
       "/download",
       "/nlm",
+      "/agent",
     ]);
     const browserRedirectPaths = new Set([
       "/browser",
@@ -3049,8 +3050,16 @@ async function startServer() {
         .toLowerCase()
         .replace(/^www\./, "");
       const onBrowserHost = host.startsWith("browser.") || host.startsWith("browse.");
-      if (normPath === "/nlm") {
-        res.redirect(302, "https://nlm-tau.vercel.app/");
+      if (normPath === "/nlm" && host !== "nlm.searlok.xyz") {
+        res.redirect(302, "https://nlm.searlok.xyz/");
+        return;
+      }
+      if (
+        normPath === "/agent" &&
+        host !== "agent.nlm.searlok.xyz" &&
+        host !== "agent.searlok.xyz"
+      ) {
+        res.redirect(302, "https://agent.nlm.searlok.xyz/");
         return;
       }
       if (!onBrowserHost && browserRedirectPaths.has(normPath)) {

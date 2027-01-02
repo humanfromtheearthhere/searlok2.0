@@ -13,6 +13,10 @@ import {
   CompanyHomePage,
   BROWSER_SUBDOMAIN_URL,
   NLM_CHAT_URL,
+  NLM_AGENT_URL,
+  NLM_AGENT_SHORT_URL,
+  NLM_LOGO_SRC,
+  NLM_AGENT_LOGO_SRC,
 } from "./components/CompanyHomePage";
 import { NiguroLogo } from "./components/NiguroLogo";
 import {
@@ -110,6 +114,7 @@ const VALID_APP_PATHS = new Set([
   "/get-browser",
   "/download",
   "/nlm",
+  "/agent",
 ]);
 
 const DEVELOPER_PATHS = new Set([
@@ -145,6 +150,16 @@ function isDeveloperSubdomain(hostname: string): boolean {
 function isBrowserSubdomain(hostname: string): boolean {
   const host = (hostname || "").trim().toLowerCase().replace(/^www\./i, "");
   return host.startsWith("browser.") || host.startsWith("browse.");
+}
+
+function isNlmSubdomain(hostname: string): boolean {
+  const host = (hostname || "").trim().toLowerCase().replace(/^www\./i, "");
+  return host === "nlm.searlok.xyz";
+}
+
+function isAgentSubdomain(hostname: string): boolean {
+  const host = (hostname || "").trim().toLowerCase().replace(/^www\./i, "");
+  return host === "agent.nlm.searlok.xyz" || host === "agent.searlok.xyz";
 }
 
 function cleanDomainSearchInput(raw: string): string {
@@ -211,6 +226,7 @@ function readRouteUrlState(): {
   initialCompanyHome: boolean;
   shouldRedirectBrowser: boolean;
   shouldRedirectNlm: boolean;
+  shouldRedirectAgent: boolean;
 } {
   if (typeof window === "undefined") {
     return {
@@ -223,6 +239,7 @@ function readRouteUrlState(): {
       initialCompanyHome: false,
       shouldRedirectBrowser: false,
       shouldRedirectNlm: false,
+      shouldRedirectAgent: false,
     };
   }
   try {
@@ -236,6 +253,8 @@ function readRouteUrlState(): {
     );
     const onDevHost = isDeveloperSubdomain(window.location.hostname);
     const onBrowserHost = isBrowserSubdomain(window.location.hostname);
+    const onNlmHost = isNlmSubdomain(window.location.hostname);
+    const onAgentHost = isAgentSubdomain(window.location.hostname);
 
     if (onBrowserHost && (normPath === "/" || normPath === "/index.html") && !rawQ) {
       return {
@@ -248,6 +267,7 @@ function readRouteUrlState(): {
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
         shouldRedirectNlm: false,
+        shouldRedirectAgent: false,
       };
     }
 
@@ -262,6 +282,7 @@ function readRouteUrlState(): {
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
         shouldRedirectNlm: false,
+        shouldRedirectAgent: false,
       };
     }
 
@@ -275,7 +296,23 @@ function readRouteUrlState(): {
         initialDeveloper: false,
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
-        shouldRedirectNlm: true,
+        shouldRedirectNlm: !onNlmHost,
+        shouldRedirectAgent: false,
+      };
+    }
+
+    if (normPath === "/agent") {
+      return {
+        q: "",
+        tab: "All",
+        notFoundPath: null,
+        initialSpace: "search",
+        initialAuth: false,
+        initialDeveloper: false,
+        initialCompanyHome: false,
+        shouldRedirectBrowser: false,
+        shouldRedirectNlm: false,
+        shouldRedirectAgent: !onAgentHost,
       };
     }
 
@@ -290,6 +327,7 @@ function readRouteUrlState(): {
         initialCompanyHome: false,
         shouldRedirectBrowser: !onBrowserHost,
         shouldRedirectNlm: false,
+        shouldRedirectAgent: false,
       };
     }
 
@@ -304,6 +342,7 @@ function readRouteUrlState(): {
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
         shouldRedirectNlm: false,
+        shouldRedirectAgent: false,
       };
     }
 
@@ -318,6 +357,7 @@ function readRouteUrlState(): {
         initialCompanyHome: false,
         shouldRedirectBrowser: false,
         shouldRedirectNlm: false,
+        shouldRedirectAgent: false,
       };
     }
 
@@ -341,6 +381,7 @@ function readRouteUrlState(): {
       initialCompanyHome: isRootCompanyLanding,
       shouldRedirectBrowser: false,
       shouldRedirectNlm: false,
+      shouldRedirectAgent: false,
     };
   } catch {
     return {
@@ -353,6 +394,7 @@ function readRouteUrlState(): {
       initialCompanyHome: false,
       shouldRedirectBrowser: false,
       shouldRedirectNlm: false,
+      shouldRedirectAgent: false,
     };
   }
 }
@@ -525,6 +567,9 @@ export default function App() {
   const [redirectingToNlm, setRedirectingToNlm] = useState(
     initialUrl.shouldRedirectNlm
   );
+  const [redirectingToAgent, setRedirectingToAgent] = useState(
+    initialUrl.shouldRedirectAgent
+  );
   const [asyncError, setAsyncError] = useState<Error | null>(null);
 
   const lastSyncedPrefsRef = useRef<string>("");
@@ -676,6 +721,8 @@ export default function App() {
       document.title = "Redirecting to SearLok Browser…";
     } else if (redirectingToNlm) {
       document.title = "Redirecting to NLM Chat…";
+    } else if (redirectingToAgent) {
+      document.title = "Redirecting to NLM Agent…";
     } else if (showDeveloperPage) {
       document.title = "SearLok Developers — APIs & Search Docs";
     } else if (notFoundPath) {
@@ -687,7 +734,7 @@ export default function App() {
     } else {
       document.title = "SearLok — Nepal's Search Engine & Internet Portal";
     }
-  }, [redirectingToBrowser, redirectingToNlm, showDeveloperPage, notFoundPath, searchQuery, showCompanyHome]);
+  }, [redirectingToBrowser, redirectingToNlm, redirectingToAgent, showDeveloperPage, notFoundPath, searchQuery, showCompanyHome]);
 
   useEffect(() => {
     if (!redirectingToBrowser) return;
@@ -714,10 +761,23 @@ export default function App() {
   }, [redirectingToNlm]);
 
   useEffect(() => {
+    if (!redirectingToAgent) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.location.assign(NLM_AGENT_URL);
+      } catch {
+        // Fallback link stays visible in UI if iframe blocks navigation
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [redirectingToAgent]);
+
+  useEffect(() => {
     const onPopState = () => {
       const next = readRouteUrlState();
       setRedirectingToBrowser(next.shouldRedirectBrowser);
       setRedirectingToNlm(next.shouldRedirectNlm);
+      setRedirectingToAgent(next.shouldRedirectAgent);
       setNotFoundPath(next.notFoundPath);
       setShowDeveloperPage(next.initialDeveloper);
       setShowCompanyHome(next.initialCompanyHome);
@@ -1151,7 +1211,13 @@ export default function App() {
       <div className="min-h-dvh flex flex-col items-center justify-center px-6 bg-[var(--ng-canvas)] text-[var(--ng-ink)]">
         <div className="max-w-md w-full rounded-2xl border border-[var(--ng-line)] bg-[var(--ng-card)] p-8 text-center shadow-[0_18px_48px_-24px_rgba(234,88,12,0.28)]">
           <div className="flex justify-center mb-5">
-            <NiguroLogo size="sm" />
+            <div className="h-14 w-14 rounded-2xl bg-white border border-black/10 p-2 shadow-sm flex items-center justify-center">
+              <img
+                src={NLM_LOGO_SRC}
+                alt="NLM Logo"
+                className="h-full w-full object-contain"
+              />
+            </div>
           </div>
           <h1 className="font-ng-head text-2xl font-bold text-[var(--ng-ink-strong)]">
             Opening NLM Chat…
@@ -1159,7 +1225,7 @@ export default function App() {
           <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--ng-sub)]">
             Redirecting you to{" "}
             <span className="font-semibold text-[var(--ng-ink-strong)]">
-              nlm-tau.vercel.app
+              nlm.searlok.xyz
             </span>
             . If your browser does not redirect automatically, continue below.
           </p>
@@ -1176,6 +1242,67 @@ export default function App() {
               type="button"
               onClick={() => {
                 setRedirectingToNlm(false);
+                setShowCompanyHome(
+                  typeof window !== "undefined" &&
+                    !isBrowserSubdomain(window.location.hostname)
+                );
+                syncSearchUrl("", "All", "push");
+              }}
+              className="w-full sm:w-auto h-10 px-4 rounded-xl border border-[var(--ng-line)] hover:border-[var(--ng-brand)]/45 text-[13.5px] font-semibold text-[var(--ng-ink-strong)] cursor-pointer transition-colors"
+            >
+              Stay on SearLok
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (redirectingToAgent) {
+    return (
+      <div className="min-h-dvh flex flex-col items-center justify-center px-6 bg-[var(--ng-canvas)] text-[var(--ng-ink)]">
+        <div className="max-w-md w-full rounded-2xl border border-[var(--ng-line)] bg-[var(--ng-card)] p-8 text-center shadow-[0_18px_48px_-24px_rgba(13,13,13,0.22)]">
+          <div className="flex justify-center mb-5">
+            <div className="h-14 w-14 rounded-2xl bg-white border border-black/10 p-2 shadow-sm flex items-center justify-center">
+              <img
+                src={NLM_AGENT_LOGO_SRC}
+                alt="NLM Agent Logo"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+          <h1 className="font-ng-head text-2xl font-bold text-[var(--ng-ink-strong)]">
+            Opening NLM Agent…
+          </h1>
+          <p className="mt-2.5 text-[14px] leading-relaxed text-[var(--ng-sub)]">
+            Redirecting you to{" "}
+            <span className="font-semibold text-[var(--ng-ink-strong)]">
+              agent.nlm.searlok.xyz
+            </span>{" "}
+            (also available at{" "}
+            <a
+              href={NLM_AGENT_SHORT_URL}
+              target="_top"
+              rel="noopener noreferrer"
+              className="font-semibold underline underline-offset-2 text-[var(--ng-ink-strong)]"
+            >
+              agent.searlok.xyz
+            </a>
+            ).
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <a
+              href={NLM_AGENT_URL}
+              target="_top"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto h-10 px-5 rounded-xl bg-[#0D0D0D] hover:bg-[#27272A] text-white text-[13.5px] font-semibold inline-flex items-center justify-center transition-colors"
+            >
+              Open NLM Agent
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setRedirectingToAgent(false);
                 setShowCompanyHome(
                   typeof window !== "undefined" &&
                     !isBrowserSubdomain(window.location.hostname)

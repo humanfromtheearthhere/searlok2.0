@@ -39,8 +39,20 @@
     },
     {
       "source": "/nlm",
-      "destination": "https://nlm-tau.vercel.app/",
-      "permanent": false
+      "destination": "https://nlm.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "nlm.searlok.xyz" }
+      ]
+    },
+    {
+      "source": "/agent",
+      "destination": "https://agent.nlm.searlok.xyz/",
+      "permanent": false,
+      "missing": [
+        { "type": "host", "value": "agent.nlm.searlok.xyz" },
+        { "type": "host", "value": "agent.searlok.xyz" }
+      ]
     }
   ],
   "rewrites": [

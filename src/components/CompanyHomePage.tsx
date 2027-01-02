@@ -11,7 +11,6 @@ import {
   Globe,
   Layers,
   Menu,
-  MessageSquare,
   ShieldCheck,
   Sparkles,
   X,
@@ -33,8 +32,12 @@ import nepalFlagshipLabImg from "../assets/images/searlok_nepal_flagship_lab_179
 
 export const BROWSER_SUBDOMAIN_URL = "https://browser.searlok.xyz";
 export const JODAU_URL = "https://jodau.xyz";
-export const NLM_CHAT_URL = "https://nlm-tau.vercel.app";
+export const NLM_CHAT_URL = "https://nlm.searlok.xyz";
+export const NLM_AGENT_URL = "https://agent.nlm.searlok.xyz";
+export const NLM_AGENT_SHORT_URL = "https://agent.searlok.xyz";
 export const JODAU_LOGO_SRC = "/assets/fast/jodau-mark.png";
+export const NLM_LOGO_SRC = "/assets/fast/nlm-logo.png";
+export const NLM_AGENT_LOGO_SRC = "/assets/fast/nlm-agent-logo.png";
 
 interface CompanyHomePageProps {
   lang: LangCode;
@@ -43,25 +46,6 @@ interface CompanyHomePageProps {
 }
 
 type NavDropdownId = "products" | "lang" | null;
-
-const NlmMark: React.FC<{ className?: string }> = ({ className = "w-6 h-6" }) => (
-  <svg
-    viewBox="0 0 32 32"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <circle cx="16" cy="16" r="13.5" stroke="currentColor" strokeWidth="1.75" />
-    <path
-      d="M10.5 21V11L21.5 21V11"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 const COPY: Record<
   LangCode,
@@ -80,6 +64,7 @@ const COPY: Record<
     browserDesc: string;
     jodauDesc: string;
     nlmDesc: string;
+    agentDesc: string;
     workspaceDesc: string;
     comingSoonLabel: string;
     intelEyebrow: string;
@@ -117,7 +102,9 @@ const COPY: Record<
     jodauDesc:
       "An independent social media platform connecting people, creators, and communities worldwide.",
     nlmDesc:
-      "SEARLOK's flagship 4-model fusion AI architecture calibrated for deterministic reasoning accuracy.",
+      "SEARLOK's flagship 4-model fusion AI chat workspace calibrated for fast, accurate answers.",
+    agentDesc:
+      "Workspace AI assistant with Gmail, Google Drive, Google Calendar, and productivity automation.",
     workspaceDesc:
       "Dedicated NLM environment currently in development.",
     comingSoonLabel: "Upcoming · Coming soon",
@@ -161,7 +148,9 @@ const COPY: Record<
     jodauDesc:
       "प्रयोगकर्ता र समुदायहरूलाई विश्वभर जोड्न निर्मित स्वतन्त्र सामाजिक सञ्जाल प्लेटफर्म।",
     nlmDesc:
-      "सटीक तर्क र प्रमाणित नतिजाका लागि SEARLOK को प्रमुख ४-मोडेल फ्युजन एआई प्रणाली।",
+      "सटीक तर्क र प्रमाणित नतिजाका लागि SEARLOK को प्रमुख ४-मोडेल फ्युजन एआई च्याट प्रणाली।",
+    agentDesc:
+      "Gmail, Google Drive र Google Calendar सँग जोडिएको स्मार्ट कार्यक्षेत्र एआई एजेन्ट।",
     workspaceDesc:
       "हाल विकासको क्रममा रहेको आगामी NLM कार्यक्षेत्र।",
     comingSoonLabel: "आगामी · चाँडै आउँदैछ",
@@ -358,15 +347,43 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                       className="w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F7F7F8] transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-7 h-7 rounded-full bg-[#0D0D0D] text-white grid place-items-center shrink-0">
-                          <NlmMark className="w-4 h-4" />
-                        </div>
+                        <img
+                          src={NLM_LOGO_SRC}
+                          alt="NLM"
+                          className="w-7 h-7 rounded-full object-contain shrink-0 border border-[#EDEDEE] bg-white p-0.5"
+                        />
                         <div className="min-w-0">
                           <div className="text-[13.5px] font-medium text-[#0D0D0D]">
-                            3. NLM · Chat
+                            3. NLM
                           </div>
                           <div className="text-[12px] text-[#6E6E80]">
-                            nlm-tau.vercel.app
+                            nlm.searlok.xyz
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#6E6E80] shrink-0" strokeWidth={1.75} />
+                    </a>
+
+                    <a
+                      role="menuitem"
+                      href={NLM_AGENT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setOpenMenu(null)}
+                      className="w-full text-left flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F7F7F8] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={NLM_AGENT_LOGO_SRC}
+                          alt="NLM Agent"
+                          className="w-7 h-7 rounded-full object-contain shrink-0 border border-[#EDEDEE] bg-white p-0.5"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-[13.5px] font-medium text-[#0D0D0D]">
+                            4. NLM Agent
+                          </div>
+                          <div className="text-[12px] text-[#6E6E80]">
+                            agent.nlm.searlok.xyz
                           </div>
                         </div>
                       </div>
@@ -385,7 +402,7 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                         </div>
                         <div className="min-w-0">
                           <div className="text-[13.5px] font-medium text-[#0D0D0D]">
-                            4. NLM Workspace
+                            5. NLM Workspace
                           </div>
                           <div className="text-[11.5px] text-[#EA580C] font-medium">
                             {c.comingSoonLabel}
@@ -559,7 +576,17 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-between py-2 text-[14px] font-medium text-[#0D0D0D]"
               >
-                <span>Chat with NLM</span>
+                <span>NLM Chat</span>
+                <ArrowUpRight className="w-4 h-4 text-[#6E6E80]" strokeWidth={1.75} />
+              </a>
+              <a
+                href={NLM_AGENT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between py-2 text-[14px] font-medium text-[#0D0D0D]"
+              >
+                <span>NLM Agent</span>
                 <ArrowUpRight className="w-4 h-4 text-[#6E6E80]" strokeWidth={1.75} />
               </a>
               <button
@@ -778,7 +805,7 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
               </span>
             </motion.a>
 
-            {/* 3: NLM — Flagship Artificial Intelligence (Live Chat Portal) */}
+            {/* 3: NLM — Official Logo */}
             <motion.a
               href={NLM_CHAT_URL}
               target="_blank"
@@ -799,10 +826,17 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                   src={nlmCoreImg}
                   alt="Obsidian rings illuminated by orange horizon representing NLM intelligence"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  className="absolute inset-0 w-full h-full object-cover opacity-85 transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                 />
-                <div className="absolute top-3.5 left-3.5 w-8 h-8 rounded-lg bg-black/55 backdrop-blur-md border border-white/15 text-white grid place-items-center">
-                  <NlmMark className="w-4.5 h-4.5" />
+                <div className="relative z-10 w-full h-full flex items-center justify-center bg-black/10">
+                  <div className="w-20 h-20 rounded-2xl bg-white shadow-[0_14px_34px_-10px_rgba(0,0,0,0.4)] border border-white/90 p-3 flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
+                    <img
+                      src={NLM_LOGO_SRC}
+                      alt="NLM official logo"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
                 </div>
               </div>
               <h3 className="mt-4 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
@@ -812,46 +846,68 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 {c.nlmDesc}
               </p>
               <span className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
-                <span>nlm-tau.vercel.app</span>
+                <span>nlm.searlok.xyz</span>
                 <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} />
               </span>
             </motion.a>
 
-            {/* 4: NLM Workspace — Strictly Upcoming · Coming soon */}
-            <motion.button
-              type="button"
-              onClick={() => scrollToSection("roadmap")}
+            {/* 4: NLM Agent — Official Logo */}
+            <motion.a
+              href={NLM_AGENT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.45, delay: 0.18 }}
-              className="group block text-left cursor-pointer"
+              className="group block text-left"
             >
               <div
-                className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#222225] bg-[#111114] flex flex-col items-center justify-center p-6 text-center"
+                className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#EDEDEE] bg-[#F4F4F6] flex items-center justify-center"
                 style={{
                   background:
-                    "radial-gradient(circle at 50% 0%, rgba(234,88,12,0.22) 0%, #111114 68%)",
+                    "radial-gradient(circle at 50% 38%, #FFFFFF 0%, #E8E8EC 100%)",
                 }}
               >
-                <div className="w-12 h-12 rounded-xl bg-white/6 border border-white/12 text-[#FB923C] grid place-items-center transition-transform duration-500 group-hover:scale-105">
-                  <Layers className="w-5 h-5" strokeWidth={1.65} />
-                </div>
-                <div className="mt-4 text-[12px] font-mono uppercase tracking-[0.14em] text-[#FB923C]">
-                  Coming soon
+                <div className="relative z-10 w-24 h-24 rounded-2xl bg-white shadow-[0_14px_34px_-12px_rgba(0,0,0,0.16)] border border-[#E4E4E8] p-4 flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
+                  <img
+                    src={NLM_AGENT_LOGO_SRC}
+                    alt="NLM Agent official logo"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
               </div>
               <h3 className="mt-4 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
-                NLM Workspace
+                NLM Agent
               </h3>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#6E6E80]">
-                {c.workspaceDesc}
+                {c.agentDesc}
               </p>
-              <span className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#EA580C]">
-                <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                <span>{c.comingSoonLabel}</span>
+              <span className="mt-3 inline-flex items-center gap-1 text-[13.5px] font-medium text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
+                <span>agent.nlm.searlok.xyz</span>
+                <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.75} />
               </span>
-            </motion.button>
+            </motion.a>
+          </div>
+
+          {/* Upcoming NLM Workspace Hairline Notice */}
+          <div className="mt-12 pt-6 border-t border-[#EDEDEE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#FFF7ED] border border-[#EA580C]/20 text-[#EA580C] grid place-items-center shrink-0">
+                <Layers className="w-4 h-4" strokeWidth={1.75} />
+              </div>
+              <div>
+                <div className="text-[15px] font-semibold text-[#0D0D0D]">
+                  NLM Workspace
+                </div>
+                <div className="text-[13px] text-[#6E6E80]">{c.workspaceDesc}</div>
+              </div>
+            </div>
+            <span className="text-[13px] font-medium text-[#EA580C] inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>{c.comingSoonLabel}</span>
+            </span>
           </div>
         </section>
 
@@ -1030,8 +1086,12 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
               className="group block rounded-2xl border border-[#E5E5E7] bg-white hover:border-[#0D0D0D]/30 p-7 transition-all"
             >
               <div className="flex items-center justify-between gap-4">
-                <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] border border-[#EA580C]/20 text-[#EA580C] grid place-items-center">
-                  <MessageSquare className="w-4.5 h-4.5" strokeWidth={1.75} />
+                <div className="w-10 h-10 rounded-xl bg-white border border-[#E5E5E7] p-1.5 grid place-items-center">
+                  <img
+                    src={NLM_LOGO_SRC}
+                    alt="NLM official logo"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <span className="text-[12px] font-medium text-[#16A34A]">
                   Live Now
@@ -1044,34 +1104,59 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                 Direct conversational access on the official NLM web portal.
               </p>
               <span className="mt-4 inline-flex items-center gap-1 text-[13px] font-medium text-[#0D0D0D] group-hover:text-[#EA580C] transition-colors">
-                <span>nlm-tau.vercel.app</span>
+                <span>nlm.searlok.xyz</span>
                 <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </span>
             </motion.a>
 
-            {/* Card 2: NLM Workspace — Coming soon */}
+            {/* Card 2: NLM Agent — Live Official Assistant (Dual Domains) */}
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.15 }}
               transition={{ duration: 0.45, delay: 0.06 }}
-              className="group rounded-2xl border border-[#E5E5E7] bg-[#FAFAFB] hover:bg-white hover:border-[#D4D4D8] p-7 transition-all"
+              className="rounded-2xl border border-[#E5E5E7] bg-white hover:border-[#0D0D0D]/30 p-7 transition-all flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between gap-4">
-                <div className="w-10 h-10 rounded-xl bg-white border border-[#E5E5E7] text-[#EA580C] grid place-items-center">
-                  <Layers className="w-4.5 h-4.5" strokeWidth={1.75} />
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-[#E5E5E7] p-1.5 grid place-items-center">
+                    <img
+                      src={NLM_AGENT_LOGO_SRC}
+                      alt="NLM Agent official logo"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <span className="text-[12px] font-medium text-[#16A34A]">
+                    Live Now
+                  </span>
                 </div>
-                <span className="text-[12px] font-semibold text-[#EA580C] inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>{c.comingSoonLabel}</span>
-                </span>
+                <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
+                  NLM Agent
+                </h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#6E6E80]">
+                  {c.agentDesc}
+                </p>
               </div>
-              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.015em] text-[#0D0D0D]">
-                NLM Workspace
-              </h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-[#6E6E80]">
-                Upcoming release currently in active preparation. Coming soon.
-              </p>
+              <div className="mt-5 pt-4 border-t border-[#EDEDEE] flex flex-wrap items-center gap-5 text-[13px] font-medium">
+                <a
+                  href={NLM_AGENT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#0D0D0D] hover:text-[#EA580C] inline-flex items-center gap-1 transition-colors"
+                >
+                  <span>agent.nlm.searlok.xyz</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </a>
+                <a
+                  href={NLM_AGENT_SHORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#0D0D0D] hover:text-[#EA580C] inline-flex items-center gap-1 transition-colors"
+                >
+                  <span>agent.searlok.xyz</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </a>
+              </div>
             </motion.div>
 
             {/* Card 3: NLM1 Ultimate System Card */}
@@ -1241,13 +1326,23 @@ export const CompanyHomePage: React.FC<CompanyHomePageProps> = ({
                     rel="noopener noreferrer"
                     className="hover:text-[#EA580C] transition-colors"
                   >
-                    Chat with NLM
+                    NLM Chat
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={NLM_AGENT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#EA580C] transition-colors"
+                  >
+                    NLM Agent
                   </a>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToSection("roadmap")}
+                    onClick={() => scrollToSection("products")}
                     className="hover:text-[#EA580C] transition-colors cursor-pointer"
                   >
                     NLM Workspace · Coming soon
